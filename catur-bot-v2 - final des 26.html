@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<!-- Kunci akses jaringan: halaman ini tidak bisa menghubungi internet -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; child-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catur Lokal</title>
+<style>
+:root{
+  --bg:#10201a; --panel:#182d25; --panel2:#213b31; --line:#335345;
+  --text:#f1ead8; --muted:#a9bcb0; --brass:#dcae4e; --brass-ink:#231a06;
+  --light:#e9dcbb; --dark:#6d8a62; --bad:#e8796a; --good:#8fd39a;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+button:hover:not(:disabled){border-color:var(--brass)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible+span,input:focus-visible{outline:3px solid var(--brass);outline-offset:1px}
+.primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:700}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;max-width:1120px;margin:0 auto;padding:10px 16px 4px}
+h1{font:700 24px/1.2 Georgia,"Times New Roman",serif;margin:0;letter-spacing:.3px}
+h1 small{display:block;font:400 13px system-ui,sans-serif;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;border-radius:0;background:transparent;padding:7px 18px}
+.seg button[aria-pressed="true"]{background:var(--brass);color:var(--brass-ink);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;max-width:1120px;margin:0 auto;padding:8px 16px 28px;align-items:start}
+.play{width:100%;max-width:max(320px,min(660px,calc(100vh - 270px)));justify-self:center}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0}
+.who{min-width:0}
+.who b{display:block}
+.taken{display:flex;flex-wrap:wrap;align-items:center;min-height:22px;color:var(--muted);font-size:13px}
+.taken svg{width:20px;height:20px;margin-right:-4px}
+.taken .pc.b{stroke:#cdbf9f}
+.taken em{font-style:normal;margin-left:10px}
+.clock{font:700 28px/1 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-variant-numeric:tabular-nums;background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:7px 12px;min-width:120px;text-align:center;color:var(--muted)}
+.clock.on{background:var(--light);color:#1b1712;border-color:var(--brass)}
+.clock.low{background:#7d241b;color:#fff;border-color:var(--bad)}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;width:100%;border:6px solid #3a2a1a;border-radius:6px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.sq{position:relative;border:0;border-radius:0;padding:0;margin:0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--light)}
+.sq.dk{background:var(--dark)}
+.sq:hover:not(:disabled){border:0}
+.sq:focus-visible{outline:3px solid #fff;outline-offset:-3px;z-index:3}
+.sq svg.pc{width:92%;height:92%;position:relative;z-index:2;pointer-events:none}
+.sq.last::before,.sq.sel::before{content:"";position:absolute;inset:0;background:rgba(244,196,48,.45)}
+.sq.sel::before{background:rgba(244,196,48,.7)}
+.sq.chk::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#ff3b2f 20%,rgba(255,59,47,.15) 75%)}
+.sq.tg::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(20,30,20,.38);z-index:1;pointer-events:none}
+.sq.tg.cap::after{width:86%;height:86%;background:transparent;border:5px solid rgba(20,30,20,.38)}
+.co{position:absolute;font-size:10px;line-height:1.2;font-weight:700;color:#4f6647;pointer-events:none;z-index:1}
+.dk .co{color:#e9dcbb}
+.co.r{left:2px;top:1px}.co.f{right:3px;bottom:0}
+.sq.hide svg.pc{opacity:.25}
+.ghost{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 6px rgba(0,0,0,.4))}
+.pc.w{fill:#fbf6e9;stroke:#1d1814;stroke-width:1.6;stroke-linejoin:round}
+.pc.b{fill:#2a2421;stroke:#0b0908;stroke-width:1.6;stroke-linejoin:round}
+.pc .l{fill:none;stroke-width:1.7;stroke-linecap:round}
+.pc.b .l{stroke:#eadfc6}.pc.b .d{fill:#eadfc6;stroke:none}.pc.w .d{fill:#1d1814;stroke:none}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+#status{margin:10px 0 0;padding:10px 12px;background:var(--panel);border-left:4px solid var(--brass);border-radius:6px;min-height:42px}
+aside{display:flex;flex-direction:column;gap:14px;min-width:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+h2{font:700 16px Georgia,serif;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2 label{font:400 12px system-ui,sans-serif;color:var(--muted);display:flex;gap:5px;align-items:center}
+.muted{color:var(--muted);font-size:13px;margin:4px 0}
+ol.sims{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ol.sims li{background:var(--panel2);border-radius:8px;padding:7px 9px;border:1px solid transparent}
+ol.sims li.pick{border-color:var(--brass)}
+.sh{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.sh b{color:var(--brass)}
+.score{font-family:ui-monospace,Consolas,monospace}
+.ln{font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.tags{font-size:12px;color:var(--muted)}
+#movelist{max-height:210px;overflow:auto;display:grid;grid-template-columns:42px 1fr 1fr;gap:2px 8px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+#movelist i{font-style:normal;color:var(--muted)}
+#movelist .cur{background:var(--panel2);border-radius:4px;padding:0 4px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:8px}
+.stats div{background:var(--panel2);border-radius:8px;padding:6px 2px;font-size:11px;color:var(--muted)}
+.stats b{display:block;font-size:20px;color:var(--text)}
+.weights{display:grid;grid-template-columns:1fr auto;gap:1px 10px;font-size:13px;margin:6px 0 10px}
+.weights span:nth-child(even){font-family:ui-monospace,Consolas,monospace}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.row button{font-size:13px;padding:6px 10px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--brass);border-radius:14px;padding:20px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
+dialog::backdrop{background:rgba(5,12,9,.75)}
+dialog h2{font-size:20px}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-weight:700;margin-bottom:6px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:block;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 13px;cursor:pointer}
+.chips input:checked+span{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:700}
+#custom{display:none;gap:10px;margin-top:8px;font-size:13px}
+#custom input{width:70px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#promo .chips button{width:66px;height:66px;padding:4px;background:var(--light)}
+#promo svg{width:100%;height:100%}
+.sub{font-weight:700;font-size:13px;margin:6px 0 4px}
+.pairs{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px}
+.pairs li{background:var(--panel2);border-radius:8px;padding:6px 9px;display:flex;justify-content:space-between;gap:8px;font-size:13px;overflow-wrap:anywhere}
+.pairs b{color:var(--brass);margin:0 4px;white-space:nowrap}.pairs small{color:var(--muted);white-space:nowrap}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px}
+.names input,select,textarea{display:block;width:100%;margin-top:4px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+textarea{resize:vertical;margin-bottom:6px}
+#setupForm.bot .duoOnly{display:none}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+#share{width:min(520px,calc(100vw - 24px))}
+.preview{display:flex;justify-content:center;align-items:center;background:var(--bg);border-radius:8px;padding:8px;min-height:200px;margin-bottom:10px}
+.preview img{display:block;max-width:100%;max-height:44vh;border-radius:4px}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .play{max-width:620px}
+  aside{max-width:620px;width:100%;justify-self:center}
+}
+@media (max-width:420px){.clock{font-size:23px;min-width:105px}#board{border-width:3px}main{padding-left:10px;padding-right:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Catur Lokal<small>Lawan bot atau main berdua, sepenuhnya tanpa internet</small></h1>
+  <button type="button" id="bShareTop">Bagikan statistik</button>
+</header>
+<main>
+  <div class="play">
+    <div class="bar"><div class="who"><b id="topName">Bot</b><div class="taken" id="topTaken"></div></div><div class="clock" id="topClock">10:00</div></div>
+    <div id="board" role="group" aria-label="Papan catur"></div>
+    <div class="bar"><div class="who"><b id="botName">Anda</b><div class="taken" id="botTaken"></div></div><div class="clock" id="botClock">10:00</div></div>
+    <div class="actions">
+      <button type="button" class="primary" id="bNew">Permainan baru</button>
+      <button type="button" id="bResign" disabled>Menyerah</button>
+      <button type="button" id="bDraw" hidden>Sepakat remis</button>
+      <button type="button" id="bFlip">Balik papan</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Tekan "Permainan baru" untuk mulai.</p>
+  </div>
+  <aside>
+    <section id="thinkSec">
+      <h2>Pikiran bot <label><input type="checkbox" id="showSims" checked> tampilkan</label></h2>
+      <p class="muted" id="think">Simulasi muncul saat giliran bot.</p>
+      <ol class="sims" id="sims"></ol>
+    </section>
+    <section>
+      <h2>Catatan langkah</h2>
+      <div id="movelist"><i>–</i></div>
+    </section>
+    <section>
+      <h2>Statistik</h2>
+      <div id="statBox"></div>
+      <div class="row">
+        <button type="button" class="primary" id="bShare">Bagikan ke Instagram</button>
+        <button type="button" id="bClearStats">Hapus statistik</button>
+      </div>
+    </section>
+    <section>
+      <h2>Memori belajar bot</h2>
+      <div class="stats">
+        <div><b id="sG">0</b>permainan</div><div><b id="sW">0</b>bot menang</div>
+        <div><b id="sD">0</b>remis</div><div><b id="sL">0</b>bot kalah</div>
+      </div>
+      <p class="muted" id="memInfo"></p>
+      <div class="weights" id="weights"></div>
+      <div class="row">
+        <button type="button" id="bExport">Ekspor memori</button>
+        <button type="button" id="bImport">Impor memori</button>
+        <button type="button" id="bReset">Hapus memori</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="setup" aria-labelledby="setupTitle">
+  <form method="dialog" id="setupForm">
+    <h2 id="setupTitle">Permainan baru</h2>
+    <fieldset><legend>Lawan</legend><div class="chips">
+      <label><input type="radio" name="opp" value="bot" checked><span>Bot</span></label>
+      <label><input type="radio" name="opp" value="duo"><span>Pemain kedua</span></label>
+    </div></fieldset>
+    <fieldset class="names">
+      <label><span id="n1Label">Nama Anda</span><input type="text" id="name1" maxlength="16" autocomplete="off"></label>
+      <label class="duoOnly">Nama pemain 2<input type="text" id="name2" maxlength="16" autocomplete="off" placeholder="Pemain 2"></label>
+    </fieldset>
+    <fieldset><legend id="colorLegend">Pilih bidak Anda</legend><div class="chips">
+      <label><input type="radio" name="color" value="w" checked><span>Putih</span></label>
+      <label><input type="radio" name="color" value="b"><span>Hitam</span></label>
+      <label><input type="radio" name="color" value="r"><span>Acak</span></label>
+    </div></fieldset>
+    <fieldset><legend>Timer (menit + tambahan detik per langkah)</legend><div class="chips">
+      <label><input type="radio" name="time" value="1+0"><span>1+0</span></label>
+      <label><input type="radio" name="time" value="3+2"><span>3+2</span></label>
+      <label><input type="radio" name="time" value="5+0"><span>5+0</span></label>
+      <label><input type="radio" name="time" value="10+0" checked><span>10+0</span></label>
+      <label><input type="radio" name="time" value="15+10"><span>15+10</span></label>
+      <label><input type="radio" name="time" value="30+0"><span>30+0</span></label>
+      <label><input type="radio" name="time" value="custom"><span>Atur sendiri</span></label>
+    </div>
+    <div id="custom">
+      <label>Menit <input type="number" id="cMin" min="1" max="180" value="20"></label>
+      <label>Tambahan detik <input type="number" id="cInc" min="0" max="60" value="5"></label>
+    </div></fieldset>
+    <fieldset class="duoOnly"><legend>Papan saat main berdua</legend><div class="chips">
+      <label><input type="radio" name="turn" value="1" checked><span>Berputar tiap giliran</span></label>
+      <label><input type="radio" name="turn" value="0"><span>Tetap</span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="learnDuo" checked> Bot ikut belajar dari permainan ini</label></fieldset>
+    <p class="muted">Timer mulai berjalan setelah putih melakukan langkah pertama.</p>
+    <div class="end">
+      <button type="button" id="bClose">Tutup</button>
+      <button type="submit" class="primary">Mulai bermain</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="promo" aria-label="Pilih bidak promosi">
+  <h2>Promosi pion menjadi</h2>
+  <div class="chips" id="promoList"></div>
+</dialog>
+<dialog id="over" aria-labelledby="overTitle">
+  <h2 id="overTitle"></h2>
+  <p id="overWhy"></p>
+  <p class="muted" id="overLearn"></p>
+  <div class="end"><button type="button" id="bSee">Lihat papan</button><button type="button" id="bShareOver">Bagikan hasil</button><button type="button" class="primary" id="bAgain">Main lagi</button></div>
+</dialog>
+
+<dialog id="share" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Bagikan ke Instagram</h2>
+  <form id="shareForm">
+    <fieldset><legend>Isi gambar</legend><div class="chips">
+      <label><input type="radio" name="kind" value="match" checked><span>Partai terakhir</span></label>
+      <label><input type="radio" name="kind" value="bot"><span>Rekor lawan bot</span></label>
+      <label><input type="radio" name="kind" value="duo"><span>Skor 2 pemain</span></label>
+    </div>
+    <select id="pairSel" aria-label="Pilih pasangan pemain" hidden></select></fieldset>
+    <fieldset><legend>Ukuran</legend><div class="chips">
+      <label><input type="radio" name="size" value="story" checked><span>Story 9:16</span></label>
+      <label><input type="radio" name="size" value="feed"><span>Feed 4:5</span></label>
+      <label><input type="radio" name="size" value="square"><span>Persegi 1:1</span></label>
+    </div></fieldset>
+  </form>
+  <div class="preview"><img id="shareImg" alt="Pratinjau gambar statistik"></div>
+  <label class="sub">Keterangan unggahan<textarea id="caption" rows="3"></textarea></label>
+  <p class="muted" id="shareNote" role="status"></p>
+  <div class="end">
+    <button type="button" id="bShareClose">Tutup</button>
+    <button type="button" id="bCopy">Salin keterangan</button>
+    <button type="button" id="bSave">Unduh gambar</button>
+    <button type="button" class="primary" id="bSend">Bagikan</button>
+  </div>
+</dialog>
+
+<script>
+function ChessCore() {
+  'use strict';
+  var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  var F_CAP = 1, F_EP = 2, F_CASTLE = 4, F_DOUBLE = 8;
+  var KN = [-33, -31, -18, -14, 14, 18, 31, 33];
+  var KI = [-17, -16, -15, -1, 1, 15, 16, 17];
+  var BD = [-17, -15, 15, 17];
+  var RD = [-16, -1, 1, 16];
+  var PCH = ' PNBRQK';
+
+  /* ---------- Zobrist (benih tetap) ---------- */
+  var seed = 0x2F6E2B1;
+  function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; }
+  function rndArr(n) { var a = new Int32Array(n); for (var i = 0; i < n; i++) a[i] = rnd(); return a; }
+  var Z1 = rndArr(15 * 128), Z2 = rndArr(15 * 128), C1 = rndArr(16), C2 = rndArr(16), E1 = rndArr(8), E2 = rndArr(8), S1 = rnd(), S2 = rnd();
+
+  /* ---------- Tabel nilai posisi (PeSTO) ---------- */
+  function T(s) { return s.split(',').map(Number); }
+  var MGT = [null,
+    T('0,0,0,0,0,0,0,0,98,134,61,95,68,126,34,-11,-6,7,26,31,65,56,25,-20,-14,13,6,21,23,12,17,-23,-27,-2,-5,12,17,6,10,-25,-26,-4,-4,-10,3,3,33,-12,-35,-1,-20,-23,-15,24,38,-22,0,0,0,0,0,0,0,0'),
+    T('-167,-89,-34,-49,61,-97,-15,-107,-73,-41,72,36,23,62,7,-17,-47,60,37,65,84,129,73,44,-9,17,19,53,37,69,18,22,-13,4,16,13,28,19,21,-8,-23,-9,12,10,19,17,25,-16,-29,-53,-12,-3,-1,18,-14,-19,-105,-21,-58,-33,-17,-28,-19,-23'),
+    T('-29,4,-82,-37,-25,-42,7,-8,-26,16,-18,-13,30,59,18,-47,-16,37,43,40,35,50,37,-2,-4,5,19,50,37,37,7,-2,-6,13,13,26,34,12,10,4,0,15,15,15,14,27,18,10,4,15,16,0,7,21,33,1,-33,-3,-14,-21,-13,-12,-39,-21'),
+    T('32,42,32,51,63,9,31,43,27,32,58,62,80,67,26,44,-5,19,26,36,17,45,61,16,-24,-11,7,26,24,35,-8,-20,-36,-26,-12,-1,9,-7,6,-23,-45,-25,-16,-17,3,0,-5,-33,-44,-16,-20,-9,-1,11,-6,-71,-19,-13,1,17,16,7,-37,-26'),
+    T('-28,0,29,12,59,44,43,45,-24,-39,-5,1,-16,57,28,54,-13,-17,7,8,29,56,47,57,-27,-27,-16,-16,-1,17,-2,1,-9,-26,-9,-10,-2,-4,3,-3,-14,2,-11,-2,-5,2,14,5,-35,-8,11,2,8,15,-3,1,-1,-18,-9,10,-15,-25,-31,-50'),
+    T('-65,23,16,-15,-56,-34,2,13,29,-1,-20,-7,-8,-4,-38,-29,-9,24,2,-16,-20,6,22,-22,-17,-20,-12,-27,-30,-25,-14,-36,-49,-1,-27,-39,-46,-44,-33,-51,-14,-14,-22,-46,-44,-30,-15,-27,1,7,-8,-64,-43,-16,9,8,-15,36,12,-54,8,-28,24,14')];
+  var EGT = [null,
+    T('0,0,0,0,0,0,0,0,178,173,158,134,147,132,165,187,94,100,85,67,56,53,82,84,32,24,13,5,-2,4,17,17,13,9,-3,-7,-7,-8,3,-1,4,7,-6,1,0,-5,-1,-8,13,8,8,10,13,0,2,-7,0,0,0,0,0,0,0,0'),
+    T('-58,-38,-13,-28,-31,-27,-63,-99,-25,-8,-25,-2,-9,-25,-24,-52,-24,-20,10,9,-1,-9,-19,-41,-17,3,22,22,22,11,8,-18,-18,-6,16,25,16,17,4,-18,-23,-3,-1,15,10,-3,-20,-22,-42,-20,-10,-5,-2,-20,-23,-44,-29,-51,-23,-15,-22,-18,-50,-64'),
+    T('-14,-21,-11,-8,-7,-9,-17,-24,-8,-4,7,-12,-3,-13,-4,-14,2,-8,0,-1,-2,6,0,4,-3,9,12,9,14,10,3,2,-6,3,13,19,7,10,-3,-9,-12,-3,8,10,13,3,-7,-15,-14,-18,-7,-1,4,-9,-15,-27,-23,-9,-23,-5,-9,-16,-5,-17'),
+    T('13,10,18,15,12,12,8,5,11,13,13,11,-3,3,8,3,7,7,7,5,4,-3,-5,-3,4,3,13,1,2,1,-1,2,3,5,8,4,-5,-6,-8,-11,-4,0,-5,-1,-7,-12,-8,-16,-6,-6,0,2,-9,-9,-11,-3,-9,2,3,-1,-5,-13,4,-20'),
+    T('-9,22,22,27,27,19,10,20,-17,20,32,41,58,25,30,0,-20,6,9,49,47,35,19,9,3,22,24,45,57,40,57,36,-18,28,19,47,31,34,39,23,-16,-27,15,6,9,17,10,5,-22,-23,-30,-16,-16,-23,-36,-32,-33,-28,-22,-43,-5,-32,-20,-41'),
+    T('-74,-35,-18,-18,-11,15,4,-17,-12,17,14,17,17,38,23,11,10,17,23,15,20,45,44,13,-8,22,24,27,26,33,26,3,-18,-4,21,24,27,23,9,-11,-19,-3,11,21,23,16,7,-9,-27,-11,4,13,14,4,-5,-17,-53,-34,-21,-11,-28,-14,-24,-43')];
+  var MGV = [0, 82, 337, 365, 477, 1025, 0], EGV = [0, 94, 281, 297, 512, 936, 0], PHV = [0, 0, 1, 1, 2, 4, 0];
+  var MG = new Int32Array(15 * 128), EG = new Int32Array(15 * 128), PH = new Int32Array(15);
+  (function () {
+    for (var c = 0; c < 2; c++) for (var t = 1; t <= 6; t++) {
+      var p = t | (c << 3); PH[p] = PHV[t];
+      for (var r = 0; r < 8; r++) for (var f = 0; f < 8; f++) {
+        var sq = r * 16 + f, i = c === 0 ? (7 - r) * 8 + f : r * 8 + f, s = c === 0 ? 1 : -1;
+        MG[p * 128 + sq] = s * (MGV[t] + MGT[t][i]); EG[p * 128 + sq] = s * (EGV[t] + EGT[t][i]);
+      }
+    }
+  })();
+  var CM = new Int32Array(128).fill(15);
+  CM[0] = 13; CM[4] = 12; CM[7] = 14; CM[112] = 7; CM[116] = 3; CM[119] = 11;
+
+  function sqName(s) { return 'abcdefgh'[s & 7] + ((s >> 4) + 1); }
+  function sqIdx(n) { return (n.charCodeAt(1) - 49) * 16 + (n.charCodeAt(0) - 97); }
+  function toUci(m) { var p = (m >> 14) & 7; return sqName(m & 127) + sqName((m >> 7) & 127) + (p ? ' pnbrq'[p] : ''); }
+
+  /* ---------- Posisi ---------- */
+  var MAXH = 4096;
+  var wc = new Int32Array(10), bc = new Int32Array(10), wMin = new Int32Array(10), bMax = new Int32Array(10);
+  var PASS_M = [0, 4, 8, 14, 30, 52, 85, 0], PASS_E = [0, 10, 18, 34, 58, 95, 140, 0];
+  var ATK_W = [0, 0, 2, 2, 3, 5, 0], NPV = [0, 0, 320, 330, 500, 900, 0];
+
+  function Position(fen) {
+    this.board = new Int32Array(128); this.kings = [4, 116];
+    this.uM = new Int32Array(MAXH); this.uC = new Int32Array(MAXH); this.uCa = new Int32Array(MAXH); this.uEp = new Int32Array(MAXH);
+    this.uHf = new Int32Array(MAXH); this.uH1 = new Int32Array(MAXH); this.uH2 = new Int32Array(MAXH); this.uMg = new Int32Array(MAXH);
+    this.uEg = new Int32Array(MAXH); this.uPh = new Int32Array(MAXH);
+    this.load(fen || START);
+  }
+  var P_ = Position.prototype;
+  P_.add = function (s, p) { this.board[s] = p; var k = p * 128 + s; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; this.mg += MG[k]; this.eg += EG[k]; this.phase += PH[p]; };
+  P_.rem = function (s) { var p = this.board[s], k = p * 128 + s; this.board[s] = 0; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; this.mg -= MG[k]; this.eg -= EG[k]; this.phase -= PH[p]; };
+  P_.load = function (fen) {
+    var a = fen.trim().split(/\s+/), r = 7, f = 0, i, ch;
+    this.board.fill(0); this.h1 = this.h2 = this.mg = this.eg = this.phase = 0; this.sp = 0;
+    for (i = 0; i < a[0].length; i++) {
+      ch = a[0][i];
+      if (ch === '/') { r--; f = 0; }
+      else if (ch >= '1' && ch <= '8') f += +ch;
+      else { var t = 'pnbrqk'.indexOf(ch.toLowerCase()) + 1, c = ch === ch.toLowerCase() ? 1 : 0; this.add(r * 16 + f, t | (c << 3)); if (t === 6) this.kings[c] = r * 16 + f; f++; }
+    }
+    this.side = a[1] === 'b' ? 1 : 0; if (this.side) { this.h1 ^= S1; this.h2 ^= S2; }
+    var cs = a[2] || '-'; this.castle = (cs.indexOf('K') >= 0 ? 1 : 0) | (cs.indexOf('Q') >= 0 ? 2 : 0) | (cs.indexOf('k') >= 0 ? 4 : 0) | (cs.indexOf('q') >= 0 ? 8 : 0);
+    this.h1 ^= C1[this.castle]; this.h2 ^= C2[this.castle];
+    this.ep = -1; if (a[3] && a[3] !== '-') { this.ep = sqIdx(a[3]); this.h1 ^= E1[this.ep & 7]; this.h2 ^= E2[this.ep & 7]; }
+    this.half = +(a[4] || 0); this.full = +(a[5] || 1);
+    return this;
+  };
+  P_.fen = function () {
+    var s = '', r, f;
+    for (r = 7; r >= 0; r--) {
+      var e = 0;
+      for (f = 0; f < 8; f++) { var p = this.board[r * 16 + f]; if (!p) e++; else { if (e) { s += e; e = 0; } var ch = PCH[p & 7]; s += p > 8 ? ch.toLowerCase() : ch; } }
+      if (e) s += e; if (r) s += '/';
+    }
+    var c = (this.castle & 1 ? 'K' : '') + (this.castle & 2 ? 'Q' : '') + (this.castle & 4 ? 'k' : '') + (this.castle & 8 ? 'q' : '');
+    return s + ' ' + (this.side ? 'b' : 'w') + ' ' + (c || '-') + ' ' + (this.ep >= 0 ? sqName(this.ep) : '-') + ' ' + this.half + ' ' + this.full;
+  };
+  P_.attacked = function (s, by) {
+    var b = this.board, c = by << 3, i, t, d, p;
+    if (by === 0) { t = s - 15; if (!(t & 0x88) && b[t] === 1) return true; t = s - 17; if (!(t & 0x88) && b[t] === 1) return true; }
+    else { t = s + 15; if (!(t & 0x88) && b[t] === 9) return true; t = s + 17; if (!(t & 0x88) && b[t] === 9) return true; }
+    for (i = 0; i < 8; i++) { t = s + KN[i]; if (!(t & 0x88) && b[t] === (2 | c)) return true; t = s + KI[i]; if (!(t & 0x88) && b[t] === (6 | c)) return true; }
+    for (i = 0; i < 4; i++) {
+      d = BD[i]; for (t = s + d; !(t & 0x88); t += d) { p = b[t]; if (p) { if (p === (3 | c) || p === (5 | c)) return true; break; } }
+      d = RD[i]; for (t = s + d; !(t & 0x88); t += d) { p = b[t]; if (p) { if (p === (4 | c) || p === (5 | c)) return true; break; } }
+    }
+    return false;
+  };
+  P_.inCheck = function () { return this.attacked(this.kings[this.side], this.side ^ 1); };
+
+  /* Pembuat langkah (pseudo-legal) */
+  P_.gen = function (buf, n, caps) {
+    var b = this.board, us = this.side, s, p, t, i, d, q, ty;
+    for (s = 0; s < 120; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      p = b[s]; if (!p || (p >> 3) !== us) continue; ty = p & 7;
+      if (ty === 1) {
+        var dir = us ? -16 : 16, last = us ? 0 : 7, st = us ? 6 : 1;
+        t = s + dir;
+        if (!b[t]) {
+          if ((t >> 4) === last) { buf[n++] = s | (t << 7) | (5 << 14); if (!caps) for (q = 4; q >= 2; q--) buf[n++] = s | (t << 7) | (q << 14); }
+          else if (!caps) { buf[n++] = s | (t << 7); if ((s >> 4) === st && !b[t + dir]) buf[n++] = s | ((t + dir) << 7) | (F_DOUBLE << 17); }
+        }
+        for (i = -1; i <= 1; i += 2) {
+          t = s + dir + i; if (t & 0x88) continue;
+          if (b[t] && (b[t] >> 3) !== us) {
+            if ((t >> 4) === last) for (q = 5; q >= 2; q--) buf[n++] = s | (t << 7) | (q << 14) | (F_CAP << 17);
+            else buf[n++] = s | (t << 7) | (F_CAP << 17);
+          } else if (t === this.ep) buf[n++] = s | (t << 7) | (F_EP << 17);
+        }
+      } else if (ty === 2 || ty === 6) {
+        var o = ty === 2 ? KN : KI;
+        for (i = 0; i < 8; i++) { t = s + o[i]; if (t & 0x88) continue; q = b[t]; if (!q) { if (!caps) buf[n++] = s | (t << 7); } else if ((q >> 3) !== us) buf[n++] = s | (t << 7) | (F_CAP << 17); }
+      } else {
+        var start = ty === 4 ? 4 : 0, end = ty === 3 ? 4 : 8;
+        for (i = start; i < end; i++) {
+          d = i < 4 ? BD[i] : RD[i - 4];
+          for (t = s + d; !(t & 0x88); t += d) { q = b[t]; if (!q) { if (!caps) buf[n++] = s | (t << 7); } else { if ((q >> 3) !== us) buf[n++] = s | (t << 7) | (F_CAP << 17); break; } }
+        }
+      }
+    }
+    if (!caps) {
+      var base = us ? 112 : 0, k = base + 4, them = us ^ 1, rook = 4 | (us << 3);
+      if (b[k] === (6 | (us << 3))) {
+        if ((this.castle & (us ? 4 : 1)) && !b[base + 5] && !b[base + 6] && b[base + 7] === rook && !this.attacked(k, them) && !this.attacked(base + 5, them)) buf[n++] = k | ((base + 6) << 7) | (F_CASTLE << 17);
+        if ((this.castle & (us ? 8 : 2)) && !b[base + 3] && !b[base + 2] && !b[base + 1] && b[base] === rook && !this.attacked(k, them) && !this.attacked(base + 3, them)) buf[n++] = k | ((base + 2) << 7) | (F_CASTLE << 17);
+      }
+    }
+    return n;
+  };
+  P_.make = function (m) {
+    var from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17, b = this.board, us = this.side;
+    var pc = b[from], cap = b[to], i = this.sp++;
+    this.uM[i] = m; this.uCa[i] = this.castle; this.uEp[i] = this.ep; this.uHf[i] = this.half; this.uH1[i] = this.h1; this.uH2[i] = this.h2;
+    this.uMg[i] = this.mg; this.uEg[i] = this.eg; this.uPh[i] = this.phase;
+    if (fl & F_EP) { var cs = to + (us ? 16 : -16); cap = b[cs]; this.rem(cs); } else if (cap) this.rem(to);
+    this.uC[i] = cap;
+    this.rem(from); this.add(to, promo ? (promo | (us << 3)) : pc);
+    if (fl & F_CASTLE) { var rf = to > from ? to + 1 : to - 2, rt = to > from ? to - 1 : to + 1, rk = b[rf]; this.rem(rf); this.add(rt, rk); }
+    if ((pc & 7) === 6) this.kings[us] = to;
+    if (this.ep >= 0) { this.h1 ^= E1[this.ep & 7]; this.h2 ^= E2[this.ep & 7]; this.ep = -1; }
+    if (fl & F_DOUBLE) {
+      var en = 1 | ((us ^ 1) << 3);
+      if ((!((to - 1) & 0x88) && b[to - 1] === en) || (!((to + 1) & 0x88) && b[to + 1] === en)) { this.ep = (from + to) >> 1; this.h1 ^= E1[this.ep & 7]; this.h2 ^= E2[this.ep & 7]; }
+    }
+    this.h1 ^= C1[this.castle]; this.h2 ^= C2[this.castle]; this.castle &= CM[from] & CM[to]; this.h1 ^= C1[this.castle]; this.h2 ^= C2[this.castle];
+    this.half = ((pc & 7) === 1 || cap) ? 0 : this.half + 1;
+    if (us) this.full++;
+    this.side ^= 1; this.h1 ^= S1; this.h2 ^= S2;
+    if (this.attacked(this.kings[us], this.side)) { this.unmake(); return false; }
+    return true;
+  };
+  P_.unmake = function () {
+    var i = --this.sp, m = this.uM[i], from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17, b = this.board;
+    this.side ^= 1; var us = this.side; if (us) this.full--;
+    var pc = promo ? (1 | (us << 3)) : b[to];
+    b[to] = 0; b[from] = pc;
+    if (fl & F_EP) b[to + (us ? 16 : -16)] = this.uC[i]; else b[to] = this.uC[i];
+    if (fl & F_CASTLE) { var rf = to > from ? to + 1 : to - 2, rt = to > from ? to - 1 : to + 1; b[rf] = b[rt]; b[rt] = 0; }
+    if ((pc & 7) === 6) this.kings[us] = from;
+    this.castle = this.uCa[i]; this.ep = this.uEp[i]; this.half = this.uHf[i]; this.h1 = this.uH1[i]; this.h2 = this.uH2[i];
+    this.mg = this.uMg[i]; this.eg = this.uEg[i]; this.phase = this.uPh[i];
+  };
+  P_.makeNull = function () {
+    var i = this.sp++; this.uM[i] = 0; this.uEp[i] = this.ep; this.uHf[i] = this.half; this.uH1[i] = this.h1; this.uH2[i] = this.h2;
+    if (this.ep >= 0) { this.h1 ^= E1[this.ep & 7]; this.h2 ^= E2[this.ep & 7]; this.ep = -1; }
+    this.half = 0; this.side ^= 1; this.h1 ^= S1; this.h2 ^= S2;
+  };
+  P_.unmakeNull = function () { var i = --this.sp; this.side ^= 1; this.ep = this.uEp[i]; this.half = this.uHf[i]; this.h1 = this.uH1[i]; this.h2 = this.uH2[i]; };
+  P_.reps = function () {
+    var c = 0, low = Math.max(0, this.sp - this.half);
+    for (var i = this.sp - 2; i >= low; i -= 2) if (this.uH1[i] === this.h1 && this.uH2[i] === this.h2) c++;
+    return c;
+  };
+  P_.legal = function () {
+    var buf = [], out = [], n = this.gen(buf, 0, false);
+    for (var i = 0; i < n; i++) if (this.make(buf[i])) { out.push(buf[i]); this.unmake(); }
+    return out;
+  };
+  P_.insufficient = function () {
+    var minors = 0, knights = 0, colors = {};
+    for (var s = 0; s < 120; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      var t = this.board[s] & 7;
+      if (t === 1 || t === 4 || t === 5) return false;
+      if (t === 2) { minors++; knights++; }
+      if (t === 3) { minors++; colors[((s >> 4) + (s & 7)) & 1] = 1; }
+    }
+    return minors <= 1 || (knights === 0 && Object.keys(colors).length === 1);
+  };
+  P_.status = function () {
+    if (!this.legal().length) return this.inCheck() ? 'mate' : 'stalemate';
+    if (this.insufficient()) return 'material';
+    if (this.half >= 100) return 'fifty';
+    if (this.reps() >= 2) return 'threefold';
+    return null;
+  };
+
+  /* ---------- Evaluasi ----------
+     W = bobot yang bisa dipelajari: [mobilitas, struktur pion, pion bebas, keamanan raja, benteng, pasangan gajah] */
+  function dist(a, b) { return Math.max(Math.abs((a >> 4) - (b >> 4)), Math.abs((a & 7) - (b & 7))); }
+  P_.evaluate = function (W, F) {
+    var b = this.board, s, p, t, c, sg, f, r, i, d, q, to;
+    var mobM = 0, mobE = 0, pwM = 0, pwE = 0, paM = 0, paE = 0, ks = 0, rkM = 0, rkE = 0;
+    var wk = this.kings[0], bk = this.kings[1];
+    var au0 = 0, ac0 = 0, au1 = 0, ac1 = 0, bi0 = 0, bi1 = 0, np0 = 0, np1 = 0, pn0 = 0, pn1 = 0;
+    wc.fill(0); bc.fill(0); wMin.fill(8); bMax.fill(-1);
+    for (s = 0; s < 120; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      p = b[s]; if (!p) continue; t = p & 7;
+      if (t === 1) { f = (s & 7) + 1; r = s >> 4; if (p < 8) { wc[f]++; pn0++; if (r < wMin[f]) wMin[f] = r; } else { bc[f]++; pn1++; if (r > bMax[f]) bMax[f] = r; } }
+      else if (p < 8) np0 += NPV[t]; else np1 += NPV[t];
+    }
+    for (s = 0; s < 120; s++) {
+      if (s & 0x88) { s += 7; continue; }
+      p = b[s]; if (!p) continue; t = p & 7; if (t === 6) continue;
+      c = p >> 3; sg = c ? -1 : 1; f = (s & 7) + 1; r = s >> 4;
+      var own = c ? bc : wc, opp = c ? wc : bc;
+      if (t === 1) {
+        if (own[f] > 1) { pwM -= sg * 6; pwE -= sg * 11; }
+        if (!own[f - 1] && !own[f + 1]) { pwM -= sg * 11; pwE -= sg * 12; }
+        else { var l = s - 1, rr1 = s + 1; if ((!(l & 0x88) && b[l] === p) || (!(rr1 & 0x88) && b[rr1] === p)) { pwM += sg * 4; pwE += sg * 3; } }
+        var passed = c === 0 ? (bMax[f - 1] <= r && bMax[f] <= r && bMax[f + 1] <= r) : (wMin[f - 1] >= r && wMin[f] >= r && wMin[f + 1] >= r);
+        if (passed) {
+          var rel = c ? 7 - r : r, front = s + (c ? -16 : 16), e = PASS_E[rel];
+          if (b[front]) e = (e * 6 / 10) | 0;
+          e += (dist(c ? wk : bk, front) - dist(c ? bk : wk, front)) * rel;
+          paM += sg * PASS_M[rel]; paE += sg * e;
+        }
+        continue;
+      }
+      var ek = c ? wk : bk, count = 0, hits = 0, dirs = t === 2 ? KN : (t === 3 ? BD : (t === 4 ? RD : KI)), pawnE = c ? 1 : 9, pd = c ? -1 : 1;
+      for (i = 0; i < dirs.length; i++) {
+        d = dirs[i];
+        for (to = s + d; !(to & 0x88); to += d) {
+          q = b[to]; if (q && (q >> 3) === c) break;
+          var a1 = to + 15 * pd, a2 = to + 17 * pd;
+          if (!((!(a1 & 0x88) && b[a1] === pawnE) || (!(a2 & 0x88) && b[a2] === pawnE))) count++;
+          if (dist(to, ek) <= 1) hits++;
+          if (q || t === 2) break;
+        }
+      }
+      if (t === 2) { mobM += sg * (count - 4) * 4; mobE += sg * (count - 4) * 4; }
+      else if (t === 3) { mobM += sg * (count - 6) * 5; mobE += sg * (count - 6) * 5; if (c) bi1++; else bi0++; }
+      else if (t === 4) {
+        mobM += sg * (count - 7) * 2; mobE += sg * (count - 7) * 4;
+        if (!own[f]) { if (!opp[f]) { rkM += sg * 28; rkE += sg * 10; } else { rkM += sg * 14; rkE += sg * 8; } }
+        if ((c ? 7 - r : r) === 6) { rkM += sg * 8; rkE += sg * 20; }
+      } else { mobM += sg * (count - 13); mobE += sg * (count - 13) * 2; }
+      if (hits) { if (c) { ac1++; au1 += hits * ATK_W[t]; } else { ac0++; au0 += hits * ATK_W[t]; } }
+    }
+    for (c = 0; c < 2; c++) {
+      var k = c ? bk : wk; sg = c ? -1 : 1; var kr = c ? 7 - (k >> 4) : (k >> 4), pawn = 1 | (c << 3), fw = c ? -16 : 16;
+      if (kr <= 1) for (i = -1; i <= 1; i++) {
+        var q1 = k + i + fw; if (q1 & 0x88) continue;
+        if (b[q1] === pawn) ks += sg * 14; else if (!((q1 + fw) & 0x88) && b[q1 + fw] === pawn) ks += sg * 7; else ks -= sg * 8;
+        if (!(c ? bc : wc)[(q1 & 7) + 1]) ks -= sg * 10;
+      }
+    }
+    if (ac0 >= 2) ks += Math.min(450, (au0 * au0 / 3) | 0) + au0 * 2;
+    if (ac1 >= 2) ks -= Math.min(450, (au1 * au1 / 3) | 0) + au1 * 2;
+    var pairM = (bi0 >= 2 ? 28 : 0) - (bi1 >= 2 ? 28 : 0), pairE = (bi0 >= 2 ? 45 : 0) - (bi1 >= 2 ? 45 : 0);
+    var mg = this.mg + W[0] * mobM + W[1] * pwM + W[2] * paM + W[3] * ks + W[4] * rkM + W[5] * pairM;
+    var eg = this.eg + W[0] * mobE + W[1] * pwE + W[2] * paE + W[4] * rkE + W[5] * pairE;
+    /* Dorong raja lawan ke pinggir saat sisa raja saja */
+    if (!pn0 && !pn1) {
+      var lone = (np1 === 0 && np0 >= 500) ? 1 : ((np0 === 0 && np1 >= 500) ? -1 : 0);
+      if (lone) {
+        var lk = lone > 0 ? bk : wk;
+        var cd = Math.max(3 - (lk >> 4), (lk >> 4) - 4) + Math.max(3 - (lk & 7), (lk & 7) - 4);
+        eg += lone * (200 + cd * 22 + (14 - Math.abs((wk >> 4) - (bk >> 4)) - Math.abs((wk & 7) - (bk & 7))) * 9);
+      }
+    }
+    var ph = this.phase > 24 ? 24 : this.phase;
+    var sc = (mg * ph + eg * (24 - ph)) / 24;
+    if (sc > 0 && !pn0 && np0 - np1 < 400) sc /= 8;
+    if (sc < 0 && !pn1 && np1 - np0 < 400) sc /= 8;
+    if (this.half > 20) sc = sc * (220 - this.half) / 200;
+    if (F) {
+      F[0] = (mobM * ph + mobE * (24 - ph)) / 24; F[1] = (pwM * ph + pwE * (24 - ph)) / 24; F[2] = (paM * ph + paE * (24 - ph)) / 24;
+      F[3] = ks * ph / 24; F[4] = (rkM * ph + rkE * (24 - ph)) / 24; F[5] = (pairM * ph + pairE * (24 - ph)) / 24;
+    }
+    return ((this.side ? -sc : sc) + 12) | 0;
+  };
+
+  /* ---------- Pencarian ---------- */
+  var MATE = 30000, INF = 32000, MAXPLY = 96, TTS = 1 << 20, TTM = TTS - 1;
+  var tKey = null, tMove, tScore, tDepth, tFlag;
+  var mBuf = new Int32Array(MAXPLY * 256), mScore = new Int32Array(MAXPLY * 256);
+  var killers = new Int32Array(MAXPLY * 2), hist = new Int32Array(15 * 128);
+  var LMR = [];
+  for (var di = 0; di < 64; di++) { LMR[di] = []; for (var mi = 0; mi < 64; mi++) LMR[di][mi] = di && mi ? Math.floor(0.7 + Math.log(di) * Math.log(mi) / 2.3) : 0; }
+  var pos = null, W = [1, 1, 1, 1, 1, 1], nodes = 0, stop = false, t0 = 0, softMs = 1000, hardMs = 5000, doneDepth = 0, minDepth = 7, lineEnd = 0, rootDepth = 1;
+  function now() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
+  function initTT() { if (tKey) return; tKey = new Int32Array(TTS); tMove = new Int32Array(TTS); tScore = new Int16Array(TTS); tDepth = new Int8Array(TTS); tFlag = new Uint8Array(TTS); }
+  function checkTime() {
+    var n = now();
+    if (lineEnd) { if (n > lineEnd) stop = true; return; }
+    if (doneDepth < 1) return;
+    var el = n - t0;
+    if (el > hardMs || (doneDepth >= minDepth && el > softMs * 1.3)) stop = true;
+  }
+  function scoreMoves(a, b, ttm, ply) {
+    var bd = pos.board;
+    for (var i = a; i < b; i++) {
+      var m = mBuf[i], fl = m >> 17, promo = (m >> 14) & 7, s;
+      if (m === ttm) s = 100000000;
+      else if (fl & (F_CAP | F_EP)) s = 10000000 + ((fl & F_EP) ? 1 : (bd[(m >> 7) & 127] & 7)) * 100 - (bd[m & 127] & 7) + promo * 10;
+      else if (promo) s = 9500000 + promo;
+      else if (m === killers[ply * 2]) s = 9000000;
+      else if (m === killers[ply * 2 + 1]) s = 8999999;
+      else s = hist[bd[m & 127] * 128 + ((m >> 7) & 127)];
+      mScore[i] = s;
+    }
+  }
+  function pick(i, end) {
+    var best = i;
+    for (var j = i + 1; j < end; j++) if (mScore[j] > mScore[best]) best = j;
+    var m = mBuf[best], s = mScore[best]; mBuf[best] = mBuf[i]; mScore[best] = mScore[i]; mBuf[i] = m; mScore[i] = s;
+    return m;
+  }
+  function qsearch(alpha, beta, ply) {
+    if ((++nodes & 1023) === 0) checkTime();
+    if (stop) return 0;
+    var stand = pos.evaluate(W);
+    if (stand >= beta || ply >= MAXPLY - 1) return stand;
+    if (stand > alpha) alpha = stand;
+    var a = ply * 256, end = pos.gen(mBuf, a, true), best = stand;
+    scoreMoves(a, end, 0, ply);
+    for (var i = a; i < end; i++) {
+      var m = pick(i, end), to = (m >> 7) & 127, promo = (m >> 14) & 7;
+      if (!promo) {
+        var vic = (m >> 17) & F_EP ? 1 : pos.board[to] & 7, att = pos.board[m & 127] & 7;
+        if (stand + EGV[vic] + 220 <= alpha) continue;
+        if (att !== 6 && MGV[att] > MGV[vic] + 60) {
+          var them = pos.side ^ 1, d = them ? 1 : -1, ep = 1 | (them << 3), p1 = to + 15 * d, p2 = to + 17 * d;
+          if ((!(p1 & 0x88) && pos.board[p1] === ep) || (!(p2 & 0x88) && pos.board[p2] === ep)) continue;
+        }
+      }
+      if (!pos.make(m)) continue;
+      var sc = -qsearch(-beta, -alpha, ply + 1);
+      pos.unmake();
+      if (stop) return 0;
+      if (sc > best) { best = sc; if (sc > alpha) { alpha = sc; if (sc >= beta) break; } }
+    }
+    return best;
+  }
+  function hasPieces() { var c = pos.side; for (var s = 0; s < 120; s++) { if (s & 0x88) { s += 7; continue; } var p = pos.board[s]; if (p && (p >> 3) === c && (p & 7) > 1 && (p & 7) < 6) return true; } return false; }
+  function search(depth, alpha, beta, ply, allowNull) {
+    if (pos.half >= 100 || pos.reps() >= 1) return 0;
+    var inChk = pos.inCheck();
+    if (inChk && ply < rootDepth * 2) depth++;
+    if (depth <= 0) return qsearch(alpha, beta, ply);
+    if ((++nodes & 1023) === 0) checkTime();
+    if (stop) return 0;
+    if (ply >= MAXPLY - 1) return pos.evaluate(W);
+    if (alpha < -MATE + ply) alpha = -MATE + ply;
+    if (beta > MATE - ply - 1) beta = MATE - ply - 1;
+    if (alpha >= beta) return alpha;
+    var pv = beta - alpha > 1, idx = pos.h1 & TTM, ttm = 0;
+    if (tKey[idx] === pos.h2) {
+      ttm = tMove[idx];
+      if (!pv && tDepth[idx] >= depth) {
+        var ts = tScore[idx]; if (ts > MATE - 500) ts -= ply; else if (ts < -MATE + 500) ts += ply;
+        var fl = tFlag[idx];
+        if (fl === 1 || (fl === 2 && ts >= beta) || (fl === 3 && ts <= alpha)) return ts;
+      }
+    }
+    var ev = inChk ? -INF : pos.evaluate(W);
+    if (!pv && !inChk && beta < MATE - 500 && beta > -MATE + 500) {
+      if (depth <= 3 && ev - 120 * depth >= beta) return ev;
+      if (allowNull && depth >= 3 && ev >= beta && hasPieces()) {
+        var R = 2 + (depth >> 2);
+        pos.makeNull(); var ns = -search(depth - 1 - R, -beta, -beta + 1, ply + 1, false); pos.unmakeNull();
+        if (stop) return 0;
+        if (ns >= beta) return beta;
+      }
+    }
+    var a = ply * 256, end = pos.gen(mBuf, a, false), legal = 0, best = -INF, bm = 0, orig = alpha;
+    scoreMoves(a, end, ttm, ply);
+    for (var i = a; i < end; i++) {
+      var m = pick(i, end), quiet = !((m >> 17) & (F_CAP | F_EP)) && !((m >> 14) & 7);
+      if (!pos.make(m)) continue;
+      legal++;
+      var chk = pos.inCheck();
+      if (!pv && !inChk && quiet && !chk && legal > 1 && best > -MATE + 500 && ((depth <= 2 && ev + 160 * depth <= alpha) || (depth <= 3 && legal > 6 + depth * depth * 2))) { pos.unmake(); continue; }
+      var sc;
+      if (legal === 1) sc = -search(depth - 1, -beta, -alpha, ply + 1, true);
+      else {
+        var r = 0;
+        if (depth >= 3 && legal > 3 && quiet && !inChk && !chk) {
+          r = LMR[Math.min(depth, 63)][Math.min(legal, 63)];
+          if (pv) r--; if (m === killers[ply * 2] || m === killers[ply * 2 + 1]) r--;
+          if (r < 0) r = 0; if (r > depth - 2) r = depth - 2;
+        }
+        sc = -search(depth - 1 - r, -alpha - 1, -alpha, ply + 1, true);
+        if (sc > alpha && r) sc = -search(depth - 1, -alpha - 1, -alpha, ply + 1, true);
+        if (sc > alpha && sc < beta) sc = -search(depth - 1, -beta, -alpha, ply + 1, true);
+      }
+      pos.unmake();
+      if (stop) return 0;
+      if (sc > best) {
+        best = sc; bm = m;
+        if (sc > alpha) {
+          alpha = sc;
+          if (sc >= beta) {
+            if (quiet) {
+              if (killers[ply * 2] !== m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; }
+              var hk = pos.board[m & 127] * 128 + ((m >> 7) & 127); hist[hk] += depth * depth;
+              if (hist[hk] > 800000) for (var h = 0; h < hist.length; h++) hist[h] >>= 1;
+            }
+            break;
+          }
+        }
+      }
+    }
+    if (!legal) return inChk ? -MATE + ply : 0;
+    var st = best; if (st > MATE - 500) st += ply; else if (st < -MATE + 500) st -= ply;
+    tKey[idx] = pos.h2; tMove[idx] = bm; tScore[idx] = st; tDepth[idx] = depth;
+    tFlag[idx] = best >= beta ? 2 : (best > orig ? 1 : 3);
+    return best;
+  }
+  /* Langkah terbaik untuk melanjutkan satu garis simulasi */
+  function bestAt(depth) {
+    var list = pos.legal(); if (!list.length) return 0;
+    var idx = pos.h1 & TTM, ttm = tKey[idx] === pos.h2 ? tMove[idx] : 0;
+    var k = list.indexOf(ttm); if (k > 0) { list.splice(k, 1); list.unshift(ttm); }
+    var best = list[0], alpha = -INF;
+    rootDepth = depth;
+    for (var i = 0; i < list.length; i++) {
+      pos.make(list[i]); var sc = -search(depth - 1, -INF, -alpha, 1, true); pos.unmake();
+      if (stop) break;
+      if (sc > alpha) { alpha = sc; best = list[i]; }
+    }
+    return best;
+  }
+  function findUci(p, u) {
+    var list = p.legal(), alt = { e1h1: 'e1g1', e1a1: 'e1c1', e8h8: 'e8g8', e8a8: 'e8c8' };
+    for (var i = 0; i < list.length; i++) if (toUci(list[i]) === u) return list[i];
+    if (alt[u]) for (var j = 0; j < list.length; j++) if (toUci(list[j]) === alt[u] && ((list[j] >> 17) & F_CASTLE)) return list[j];
+    return 0;
+  }
+  /* Titik masuk bot: 5 simulasi, masing-masing minimal 7 giliran */
+  function think(o) {
+    initTT();
+    pos = new Position(o.startFen || START);
+    var mv = o.moves || [], i;
+    for (i = 0; i < mv.length; i++) { var x = findUci(pos, mv[i]); if (x) pos.make(x); }
+    W = o.weights || [1, 1, 1, 1, 1, 1];
+    minDepth = o.minDepth || 7; softMs = o.softMs || 2000; hardMs = o.hardMs || 10000;
+    var K = o.multiPV || 5, LEN = 7;
+    nodes = 0; stop = false; doneDepth = 0; lineEnd = 0; t0 = now(); killers.fill(0); hist.fill(0);
+    var root = pos.legal().map(function (m) { return { m: m, s: 0 }; });
+    if (!root.length) return { candidates: [], depth: 0, nodes: 0, ms: 0 };
+    root.sort(function (a, b) { function v(z) { return (z.m >> 17) & 1 ? 100 + (pos.board[(z.m >> 7) & 127] & 7) : 0; } return v(b) - v(a); });
+    var done = [], maxD = o.deepen === false ? minDepth : 40;
+    for (var d = 1; d <= maxD; d++) {
+      var top = []; rootDepth = d;
+      for (i = 0; i < root.length; i++) {
+        var m = root[i].m; pos.make(m);
+        var sc;
+        if (top.length < K) sc = -search(d - 1, -INF, INF, 1, true);
+        else { var al = top[K - 1].s; sc = -search(d - 1, -al - 1, -al, 1, true); if (sc > al && !stop) sc = -search(d - 1, -INF, -al, 1, true); }
+        pos.unmake();
+        if (stop) break;
+        if (top.length < K || sc > top[K - 1].s) {
+          var j = 0; while (j < top.length && top[j].s >= sc) j++;
+          top.splice(j, 0, { m: m, s: sc }); if (top.length > K) top.pop();
+        }
+      }
+      if (stop) break;
+      done = top; doneDepth = d;
+      var inTop = new Set(top.map(function (z) { return z.m; }));
+      root = top.map(function (z) { return { m: z.m, s: z.s }; }).concat(root.filter(function (z) { return !inTop.has(z.m); }));
+      if (o.onProgress) o.onProgress({ depth: d, nodes: nodes });
+      var el = now() - t0;
+      if (el > hardMs) break;
+      if (d >= minDepth && (el > softMs * 0.5 || Math.abs(top[0].s) > MATE - 100 || root.length === 1)) break;
+    }
+    /* Susun garis 7 giliran untuk tiap kandidat */
+    var budget = Math.max(30, Math.min(900, hardMs * 0.15));
+    var cands = done.map(function (z) {
+      return { uci: toUci(z.m), score: z.s, line: extend([z.m], budget / done.length).map(toUci) };
+    });
+    return { candidates: cands, depth: doneDepth, nodes: nodes, ms: Math.round(now() - t0) };
+  }
+  /* Lanjutkan awalan langkah sampai 7 giliran; posisi dikembalikan seperti semula */
+  function extend(prefix, ms) {
+    var line = [];
+    stop = false; lineEnd = now() + ms;
+    for (var k = 0; k < prefix.length && line.length < 7; k++) { pos.make(prefix[k]); line.push(prefix[k]); }
+    while (line.length < 7) {
+      if (!pos.legal().length || pos.insufficient() || pos.half >= 100 || pos.reps() >= 2) break;
+      var nm;
+      if (!stop) nm = bestAt(Math.max(2, Math.min(5, 7 - line.length)));
+      else {
+        var ix = pos.h1 & TTM; nm = tKey[ix] === pos.h2 ? tMove[ix] : 0;
+        if (!nm || pos.legal().indexOf(nm) < 0) { stop = false; lineEnd = now() + 25; nm = bestAt(2); }
+      }
+      if (!nm) break;
+      line.push(nm); pos.make(nm);
+    }
+    for (var q = 0; q < line.length; q++) pos.unmake();
+    stop = false; lineEnd = 0;
+    return line;
+  }
+  function san(p, m) {
+    var from = m & 127, to = (m >> 7) & 127, promo = (m >> 14) & 7, fl = m >> 17, t = p.board[from] & 7, s = '';
+    if (fl & F_CASTLE) s = to > from ? 'O-O' : 'O-O-O';
+    else {
+      var cap = fl & (F_CAP | F_EP);
+      if (t === 1) { if (cap) s = 'abcdefgh'[from & 7] + 'x'; s += sqName(to); if (promo) s += '=' + PCH[promo]; }
+      else {
+        s = PCH[t];
+        var same = p.legal().filter(function (o) { return o !== m && ((o >> 7) & 127) === to && (p.board[o & 127] & 7) === t; });
+        if (same.length) {
+          if (!same.some(function (o) { return (o & 7) === (from & 7); })) s += 'abcdefgh'[from & 7];
+          else if (!same.some(function (o) { return ((o & 127) >> 4) === (from >> 4); })) s += ((from >> 4) + 1);
+          else s += sqName(from);
+        }
+        s += (cap ? 'x' : '') + sqName(to);
+      }
+    }
+    if (p.make(m)) { if (p.inCheck()) s += p.legal().length ? '+' : '#'; p.unmake(); }
+    return s;
+  }
+  function features(fen, weights) {
+    var p = new Position(fen), F = [0, 0, 0, 0, 0, 0], s = p.evaluate(weights, F);
+    return { score: p.side ? -s : s, f: F };
+  }
+  return { START: START, Position: Position, think: think, san: san, toUci: toUci, findUci: findUci, sqName: sqName, sqIdx: sqIdx, features: features, MATE: MATE };
+}
+</script>
+<script>
+'use strict';
+const C = ChessCore();
+const $ = s => document.querySelector(s);
+const MEM_KEY = 'caturBotMemori_v1', SET_KEY = 'caturBotSetelan_v1', STAT_KEY = 'caturStatistik_v2';
+const COLOR = ['putih', 'hitam'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const NAMES = ['', 'pion', 'kuda', 'gajah', 'benteng', 'menteri', 'raja'];
+
+/* ---------- Gambar bidak ---------- */
+const BASE = '<rect x="10" y="35" width="25" height="5.5" rx="1.5"/>';
+const SHAPE = ['',
+  '<circle cx="22.5" cy="13" r="6.2"/><path d="M17.5 18.5h10l-1.2 3c3.8 3.5 6 8 6.7 13.5H12c.7-5.5 2.9-10 6.7-13.5z"/>' + BASE,
+  '<path d="M14 35c0-7 4-10 8-14-3 1-6 3-9 5-3 1-5.5-2-3.5-5 2.5-4.5 5-7 8-9.5L18 5.5l5 4.5c8 .8 13.5 8.5 12.5 25z"/><circle class="d" cx="19.5" cy="15.5" r="1.6"/><rect x="10" y="35" width="28" height="5.5" rx="1.5"/>',
+  '<circle cx="22.5" cy="7" r="3"/><path d="M22.5 10c6.5 4.5 10.5 10 8 16-.8 2-3 3.5-3 5L30 35H15l2.5-4c0-1.5-2.2-3-3-5-2.5-6 1.5-11.5 8-16z"/><path class="l" d="M22.5 16v9M18.5 20.5h8"/>' + BASE,
+  '<path d="M11 8h5.5v4H20V8h5v4h3.5V8H34v9.5L30 21v10l3 4H12l3-4V21l-4-3.5z"/><path class="l" d="M15.5 21h14M15.5 31h14"/>' + BASE,
+  '<path d="M12.5 35 8 15l7.5 10-.5-14 5 13 2.5-15 2.5 15 5-13-.5 14L37 15l-4.5 20z"/><circle cx="8" cy="13.5" r="2.5"/><circle cx="15" cy="9.5" r="2.5"/><circle cx="22.5" cy="7.5" r="2.5"/><circle cx="30" cy="9.5" r="2.5"/><circle cx="37" cy="13.5" r="2.5"/><path class="l" d="M14.5 31h16"/>' + BASE,
+  '<path d="M20.5 3h4v4h4v4h-4v5h-4v-5h-4V7h4z"/><path d="M22.5 15c4 0 6 3.5 4.5 7 5-5.5 13-3 10.5 4-1 3-5 5-6 9h-18c-1-4-5-6-6-9-2.500-7 5.5-9.5 10.5-4-1.5-3.500.5-7 4.5-7z"/><path class="l" d="M14.5 31h16"/>' + BASE];
+const pieceSVG = p => '<svg class="pc ' + (p > 8 ? 'b' : 'w') + '" viewBox="0 0 45 45" aria-hidden="true">' + SHAPE[p & 7] + '</svg>';
+
+/* ---------- Buku pembukaan lokal ---------- */
+const BOOK = [
+'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8',
+'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8',
+'e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6e4 d2d4 e4d6 b5c6 d7c6 d4e5 d6f5',
+'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1e3 e7e5 d4b3 c8e6',
+'e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e5 d4b5 d7d6',
+'e2e4 c7c5 g1f3 e7e6 d2d4 c5d4 f3d4 b8c6 b1c3 d8c7',
+'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6 c1g5 f8e7 e4e5 f6d7',
+'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5 e4g3 f5g6',
+'d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 f8e7 e2e3 e8g8 g1f3',
+'d2d4 d7d5 c2c4 c7c6 g1f3 g8f6 b1c3 d5c4 a2a4 c8f5',
+'d2d4 g8f6 c2c4 e7e6 b1c3 f8b4 d1c2 e8g8',
+'d2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6 g1f3 e8g8 f1e2 e7e5',
+'d2d4 g8f6 c2c4 g7g6 b1c3 d7d5 c4d5 f6d5 e2e4 d5c3 b2c3 f8g7',
+'d2d4 g8f6 c2c4 e7e6 g1f3 b7b6 g2g3 c8b7 f1g2 f8e7',
+'c2c4 e7e5 b1c3 g8f6 g1f3 b8c6 g2g3',
+'g1f3 d7d5 g2g3 g8f6 f1g2 e7e6 e1g1 f8e7',
+'d2d4 d7d5 g1f3 g8f6 c1f4 e7e6 e2e3 c7c5 c2c3'];
+function bookMoves(moves) {
+  const pre = moves.join(' '), set = new Set();
+  for (const l of BOOK) {
+    const a = l.split(' ');
+    if (a.length > moves.length && a.slice(0, moves.length).join(' ') === pre) set.add(a[moves.length]);
+  }
+  return set;
+}
+
+/* ---------- Penyimpanan & memori ---------- */
+let canStore = true;
+function readStore(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { canStore = false; return null; } }
+function writeStore(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { canStore = false; return false; } }
+const freshMem = () => ({ version: 1, watched: 0, games: 0, botWin: 0, botLoss: 0, draw: 0, weights: [1, 1, 1, 1, 1, 1], pos: {} });
+function validMem(m) {
+  if (!m || m.version !== 1 || typeof m.pos !== 'object' || !m.pos || !Array.isArray(m.weights) || m.weights.length !== 6) return null;
+  const out = freshMem();
+  for (const k of ['games', 'watched', 'botWin', 'botLoss', 'draw']) out[k] = Math.max(0, Math.floor(Number(m[k]) || 0));
+  out.weights = m.weights.map(w => clamp(Number(w) || 1, 0.6, 1.6));
+  for (const k in m.pos) {
+    const e = m.pos[k];
+    if (e && /^[0-9a-z]+\.[0-9a-z]+$/.test(k)) out.pos[k] = { n: Number(e.n) || 0, s: Number(e.s) || 0, p: clamp(Number(e.p) || 0, 0, 250), t: Number(e.t) || 0 };
+  }
+  return out;
+}
+let mem = validMem(readStore(MEM_KEY)) || freshMem();
+const keyOf = p => (p.h1 >>> 0).toString(36) + '.' + (p.h2 >>> 0).toString(36);
+function learnBonus(key) {
+  const e = mem.pos[key];
+  if (!e) return 0;
+  return Math.round(((e.s + 1) / (e.n + 2) - 0.5) * 120 - e.p);
+}
+function renderMemory() {
+  $('#sG').textContent = mem.games; $('#sW').textContent = mem.botWin; $('#sD').textContent = mem.draw; $('#sL').textContent = mem.botLoss;
+  const keys = Object.keys(mem.pos), bad = keys.filter(k => mem.pos[k].p > 0).length;
+  $('#memInfo').textContent = keys.length.toLocaleString('id-ID') + ' posisi diingat, ' + bad + ' langkah ditandai buruk.' +
+    (mem.watched ? ' Bot juga belajar dari ' + mem.watched + ' permainan 2 pemain.' : '') +
+    (canStore ? '' : ' Browser menolak penyimpanan, jadi gunakan "Ekspor memori" sebelum menutup halaman.');
+  const label = ['Mobilitas bidak', 'Struktur pion', 'Pion bebas', 'Keamanan raja', 'Posisi benteng', 'Pasangan gajah'];
+  $('#weights').innerHTML = label.map((n, i) => '<span>' + n + '</span><span>×' + mem.weights[i].toFixed(3) + '</span>').join('');
+}
+/* Belajar setelah permainan selesai. winner: 0 putih, 1 hitam, null remis */
+function learn(g, winner, reason) {
+  const duo = g.mode === 'duo';
+  if (g.moves.length < 6 || (duo && !g.learnDuo)) return null;
+  const bot = duo ? -1 : 1 - g.human;
+  if (duo) mem.watched++;
+  else { mem.games++; if (winner === null) mem.draw++; else if (winner === bot) mem.botWin++; else mem.botLoss++; }
+  const stamp = mem.games + mem.watched;
+  /* 1. Hasil tiap posisi, termasuk langkah pemain */
+  g.keys.forEach((k, i) => {
+    const mover = i % 2;
+    const e = mem.pos[k] || (mem.pos[k] = { n: 0, s: 0, p: 0, t: 0 });
+    e.n++; e.s += winner === null ? 0.5 : (winner === mover ? 1 : 0); e.t = stamp;
+  });
+  /* 2. Cari langkah bot yang membuat penilaiannya anjlok */
+  let marked = 0;
+  const ev = g.botEvals, lim = v => clamp(v, -1500, 1500);
+  const wasWinning = ev.some(e => e.score > 180);
+  if (!duo && (winner === g.human || (winner === null && wasWinning))) {
+    const f = winner === null ? 0.5 : 1;
+    ev.forEach((cur, i) => {
+      let pen = 0;
+      if (i + 1 < ev.length) { const drop = lim(cur.score) - lim(ev[i + 1].score); if (drop > 70) pen = Math.min(160, drop * 0.6); }
+      if (reason === 'mate') { if (i === ev.length - 1) pen += 40; else if (i === ev.length - 2) pen += 20; }
+      const e = mem.pos[cur.key];
+      if (pen && e) { e.p = Math.min(250, Math.round(e.p + pen * f)); marked++; }
+    });
+  } else if (!duo && winner === bot) {
+    ev.forEach(x => { const e = mem.pos[x.key]; if (e) e.p = Math.floor(e.p / 2); });
+  }
+  /* 3. Sesuaikan bobot penilaian posisi */
+  const target = winner === null ? 0.5 : (winner === 0 ? 1 : 0), grad = [0, 0, 0, 0, 0, 0];
+  const p = new C.Position(g.startFen);
+  let n = 0;
+  g.moves.forEach((u, i) => {
+    const m = C.findUci(p, u), capture = (m >> 17) & 3;
+    p.make(m);
+    if (i >= 8 && !capture && !p.inCheck()) {
+      const r = C.features(p.fen(), mem.weights), pred = 1 / (1 + Math.pow(10, -r.score / 400));
+      for (let j = 0; j < 6; j++) grad[j] += (target - pred) * r.f[j] / 400;
+      n++;
+    }
+  });
+  let moved = 0;
+  if (n) mem.weights = mem.weights.map((w, j) => { const v = clamp(w + 0.6 * grad[j] / n, 0.6, 1.6); if (Math.abs(v - w) >= 0.0005) moved++; return v; });
+  const keys = Object.keys(mem.pos);
+  if (keys.length > 15000) {
+    keys.sort((a, b) => { const x = mem.pos[a], y = mem.pos[b]; return (x.p > 0) - (y.p > 0) || x.n - y.n || x.t - y.t; });
+    keys.slice(0, 3000).forEach(k => delete mem.pos[k]);
+  }
+  writeStore(MEM_KEY, mem);
+  renderMemory();
+  return { positions: g.keys.length, marked, moved };
+}
+
+/* ---------- Mesin di Web Worker ---------- */
+const Engine = {
+  w: null, seq: 0, wait: new Map(), broken: false,
+  start() {
+    try {
+      const src = 'const C=(' + ChessCore.toString() + ')();onmessage=e=>{const d=e.data;try{' +
+        'd.onProgress=p=>postMessage({id:d.id,progress:p});' +
+        'postMessage({id:d.id,result:C.think(d)})}catch(err){postMessage({id:d.id,error:String(err)})}}';
+      this.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      this.w.onmessage = e => {
+        const d = e.data, j = this.wait.get(d.id);
+        if (!j) return;
+        if (d.progress) { if (j.onProgress) j.onProgress(d.progress); return; }
+        this.wait.delete(d.id);
+        if (d.error) j.reject(new Error(d.error)); else j.resolve(d.result);
+      };
+      this.w.onerror = () => {
+        this.broken = true; this.w = null;
+        for (const j of this.wait.values()) this.local(j.msg).then(j.resolve, j.reject);
+        this.wait.clear();
+      };
+    } catch (e) { this.broken = true; this.w = null; }
+  },
+  local(msg) {
+    return sleep(60).then(() => C.think(Object.assign({}, msg, { softMs: Math.min(msg.softMs, 1500), hardMs: Math.min(msg.hardMs, 4000) })));
+  },
+  ask(data, onProgress) {
+    const msg = Object.assign({ id: ++this.seq }, data);
+    if (!this.w && !this.broken) this.start();
+    if (!this.w) return this.local(msg);
+    return new Promise((resolve, reject) => { this.wait.set(msg.id, { resolve, reject, onProgress, msg }); this.w.postMessage(msg); });
+  },
+  reset() { if (this.w) { this.w.terminate(); this.w = null; } this.wait.clear(); }
+};
+
+/* ---------- Statistik permainan ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const validRecord = r => !!r && (r.mode === 'bot' || r.mode === 'duo') && Array.isArray(r.names) && r.names.length === 2 &&
+  (r.winner === 0 || r.winner === 1 || r.winner === null) && (r.human === 0 || r.human === 1) && typeof r.fen === 'string' && Array.isArray(r.used) && Array.isArray(r.last);
+const savedStats = readStore(STAT_KEY);
+let games = savedStats && Array.isArray(savedStats.games) ? savedStats.games.filter(validRecord) : [];
+function saveStats() { writeStore(STAT_KEY, { version: 2, games }); renderStats(); }
+function addRecord(g, winner, reason) {
+  if (g.moves.length < 2) return null;
+  const n = g.sans.length;
+  const r = { t: Date.now(), mode: g.mode, names: g.names.slice(), human: g.human, winner, reason, plies: n, used: g.used.map(Math.round), tc: g.tc,
+    fen: g.pos.fen(), last: [g.last & 127, (g.last >> 7) & 127], lastSan: Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + g.sans[n - 1] };
+  games.push(r);
+  if (games.length > 500) games = games.slice(-500);
+  saveStats();
+  return r;
+}
+function botStats() {
+  const s = { n: 0, w: 0, d: 0, l: 0, side: [{ w: 0, d: 0, l: 0 }, { w: 0, d: 0, l: 0 }], streak: 0, best: 0, fastest: null, time: 0, form: [], name: 'Anda' };
+  for (const r of games) {
+    if (r.mode !== 'bot') continue;
+    const k = r.winner === null ? 'd' : (r.winner === r.human ? 'w' : 'l');
+    s.n++; s[k]++; s.side[r.human][k]++;
+    s.streak = k === 'w' ? s.streak + 1 : 0; s.best = Math.max(s.best, s.streak);
+    if (k === 'w' && r.reason === 'mate') { const m = Math.ceil(r.plies / 2); if (s.fastest === null || m < s.fastest) s.fastest = m; }
+    s.time += r.used[0] + r.used[1]; s.form.push(k); s.name = r.names[r.human];
+  }
+  s.rate = s.n ? Math.round(s.w * 100 / s.n) : 0;
+  s.form = s.form.slice(-10);
+  return s;
+}
+function duoPairs() {
+  const map = new Map();
+  for (const r of games) {
+    if (r.mode !== 'duo') continue;
+    const key = JSON.stringify(r.names.map(n => n.toLowerCase()).sort());
+    let p = map.get(key);
+    if (!p) map.set(key, p = { key, names: r.names.slice(), w: [0, 0], d: 0, n: 0, recent: [], t: 0, order: 0 });
+    p.n++;
+    if (r.winner === null) p.d++; else p.w[p.names.findIndex(x => x.toLowerCase() === r.names[r.winner].toLowerCase())]++;
+    p.recent.push(r); p.t = r.t; p.order = games.indexOf(r);
+  }
+  return [...map.values()].sort((a, b) => b.order - a.order);
+}
+function renderStats() {
+  const b = botStats(), pairs = duoPairs();
+  $('#statBox').innerHTML = '<p class="sub">Lawan bot</p><div class="stats"><div><b>' + b.w + '</b>menang</div><div><b>' + b.d + '</b>remis</div><div><b>' + b.l +
+    '</b>kalah</div><div><b>' + b.rate + '%</b>kemenangan</div></div><p class="sub">2 pemain</p>' +
+    (pairs.length ? '<ul class="pairs">' + pairs.slice(0, 5).map(p => '<li><span>' + esc(p.names[0]) + '<b>' + p.w[0] + ' – ' + p.w[1] + '</b>' + esc(p.names[1]) +
+      '</span><small>' + p.d + ' remis</small></li>').join('') + '</ul>' : '<p class="muted">Belum ada permainan.</p>');
+  $('#bShare').disabled = $('#bShareTop').disabled = !games.length;
+  $('#bClearStats').disabled = !games.length;
+}
+
+/* ---------- Gambar untuk Instagram (dibuat di perangkat ini) ---------- */
+/* [lebar, tinggi, batas atas aman, batas bawah aman] */
+const SIZES = { story: [1080, 1920, 220, 1700], feed: [1080, 1350, 45, 1305], square: [1080, 1080, 32, 1048] };
+const HEAD = 'Georgia, "Times New Roman", serif', BODY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const INK = '#f1ead8', SOFT = '#a9bcb0', GOLD = '#dcae4e', CARD = '#223d32', WIN = '#8fd39a', LOSE = '#e8796a', EVEN = '#8e9c94';
+const SHORT = { mate: 'Skakmat', time: 'Waktu habis', resign: 'Menyerah', stalemate: 'Pat (stalemate)', material: 'Bidak tidak cukup',
+  fifty: 'Aturan 50 langkah', threefold: 'Posisi terulang', agree: 'Sepakat remis' };
+const PIECE_CSS = '.pc{stroke-width:1.6;stroke-linejoin:round}.w{fill:#fbf6e9;stroke:#1d1814}.b{fill:#2a2421;stroke:#0b0908}.l{fill:none;stroke-width:1.7;stroke-linecap:round}.b .l{stroke:#eadfc6}.b .d{fill:#eadfc6;stroke:none}.w .d{fill:#1d1814;stroke:none}';
+const imgCache = {};
+function pieceImage(p) {
+  if (!imgCache[p]) imgCache[p] = new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im); im.onerror = reject;
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 45 45"><style>' +
+      PIECE_CSS + '</style><g class="pc ' + (p > 8 ? 'b' : 'w') + '">' + SHAPE[p & 7] + '</g></svg>');
+  });
+  return imgCache[p];
+}
+const shown = n => n === 'Anda' ? 'Saya' : n;
+const dateText = (t, short) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: short ? 'short' : 'long', year: 'numeric' });
+function durText(ms) {
+  const s = Math.round(ms / 1000);
+  if (s >= 3600) return Math.floor(s / 3600) + ' j ' + Math.floor(s / 60) % 60 + ' mnt';
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function put(x, str, px, py, size, o) {
+  o = o || {};
+  const font = o.font || BODY, weight = o.weight || 400, max = o.max || 920;
+  let s = size;
+  x.font = weight + ' ' + s + 'px ' + font;
+  while (s > 14 && x.measureText(str).width > max) { s -= 2; x.font = weight + ' ' + s + 'px ' + font; }
+  x.fillStyle = o.color || INK; x.textAlign = o.align || 'center'; x.textBaseline = 'middle';
+  x.fillText(str, px, py);
+}
+function box(x, px, py, w, h, color, r) {
+  x.fillStyle = color; x.beginPath();
+  if (x.roundRect) x.roundRect(px, py, w, h, r === undefined ? 22 : r); else x.rect(px, py, w, h);
+  x.fill();
+}
+function header(x, t) {
+  put(x, 'C A T U R   L O K A L', 480, 22, 32, { color: GOLD, weight: 700 });
+  put(x, dateText(t), 480, 68, 28, { color: SOFT });
+}
+function ratioBar(x, y, parts) {
+  const total = parts.reduce((a, p) => a + p[0], 0) || 1;
+  x.save(); x.beginPath(); if (x.roundRect) x.roundRect(0, y, 960, 30, 15); else x.rect(0, y, 960, 30); x.clip();
+  x.fillStyle = CARD; x.fillRect(0, y, 960, 30);
+  let at = 0;
+  for (const [n, color] of parts) { const w = 960 * n / total; x.fillStyle = color; x.fillRect(at, y, w, 30); at += w; }
+  x.restore();
+}
+async function matchCard(size) {
+  const r = games[games.length - 1], square = size === 'square', bs = { story: 720, feed: 600, square: 520 }[size];
+  const board = new C.Position(r.fen).board, view = r.mode === 'bot' ? r.human : 0, imgs = {};
+  await Promise.all([...new Set(Array.from(board).filter(Boolean))].map(p => pieceImage(p).then(im => { imgs[p] = im; })));
+  return {
+    h: 420 + bs + 30 + 130 + (square ? 20 : 120),
+    draw(x) {
+      header(x, r.t);
+      put(x, r.winner === null ? 'Remis' : shown(r.names[r.winner]) + ' menang!', 480, 156, 84, { font: HEAD, weight: 700 });
+      put(x, SHORT[r.reason] + ' · ' + Math.ceil(r.plies / 2) + ' langkah', 480, 230, 34, { color: SOFT });
+      box(x, 0, 272, 960, 118, CARD);
+      for (const c of [0, 1]) {
+        const px = c ? 780 : 180;
+        put(x, shown(r.names[c]), px, 314, 40, { weight: 700, max: 310 });
+        put(x, COLOR[c], px, 360, 26, { color: SOFT });
+      }
+      put(x, r.winner === null ? '½ – ½' : (r.winner === 0 ? '1 – 0' : '0 – 1'), 480, 332, 58, { color: GOLD, weight: 700, max: 250 });
+      const x0 = 480 - bs / 2, y0 = 420, q = bs / 8;
+      box(x, x0 - 12, y0 - 12, bs + 24, bs + 24, '#3a2a1a', 10);
+      for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+        const rank = view ? row : 7 - row, file = view ? 7 - col : col, sq = rank * 16 + file, dark = (rank + file) % 2 === 0;
+        x.fillStyle = r.last.includes(sq) ? (dark ? '#aaa23f' : '#eed07a') : (dark ? '#6d8a62' : '#e9dcbb');
+        x.fillRect(x0 + col * q, y0 + row * q, q + 0.5, q + 0.5);
+        if (board[sq]) x.drawImage(imgs[board[sq]], x0 + col * q + q * 0.04, y0 + row * q + q * 0.04, q * 0.92, q * 0.92);
+      }
+      const y = y0 + bs + 36;
+      [['langkah', String(Math.ceil(r.plies / 2))], ['timer', r.tc], ['waktu putih', durText(r.used[0])], ['waktu hitam', durText(r.used[1])]].forEach((v, i) => {
+        box(x, i * 244, y, 228, 124, CARD);
+        put(x, v[1], i * 244 + 114, y + 48, 48, { weight: 700, max: 200 });
+        put(x, v[0], i * 244 + 114, y + 96, 24, { color: SOFT });
+      });
+      if (!square) put(x, 'Langkah terakhir: ' + r.lastSan, 480, y + 180, 32, { color: SOFT });
+    }
+  };
+}
+function botCard(size) {
+  const s = botStats(), square = size === 'square', big = square ? 220 : 300;
+  const rows = [['Sebagai putih', s.side[0]], ['Sebagai hitam', s.side[1]]].map(v => [v[0], v[1].w + ' menang · ' + v[1].d + ' remis · ' + v[1].l + ' kalah']);
+  rows.push(['Rentetan menang terbaik', s.best + ' kali']);
+  if (!square) rows.push(['Skakmat tercepat', s.fastest === null ? 'belum ada' : s.fastest + ' langkah'], ['Total waktu bermain', durText(s.time)]);
+  const rowsY = 260 + big + 20 + 150 + 80, formY = rowsY + rows.length * 64 + 30;
+  return {
+    h: square ? formY - 20 : formY + 130,
+    draw(x) {
+      header(x, Date.now());
+      put(x, 'Rekor melawan bot', 480, 150, 72, { font: HEAD, weight: 700 });
+      put(x, shown(s.name), 480, 216, 34, { color: SOFT });
+      box(x, 0, 260, 960, big, CARD);
+      put(x, s.rate + '%', 480, 260 + big * 0.43, big * 0.54, { color: GOLD, weight: 700 });
+      put(x, 'tingkat kemenangan dari ' + s.n + ' permainan', 480, 260 + big * 0.83, 30, { color: SOFT });
+      const y = 260 + big + 20;
+      [['menang', s.w, WIN], ['remis', s.d, INK], ['kalah', s.l, LOSE]].forEach((v, i) => {
+        box(x, i * 326, y, 308, 150, CARD);
+        put(x, String(v[1]), i * 326 + 154, y + 60, 70, { weight: 700, color: v[2] });
+        put(x, v[0], i * 326 + 154, y + 118, 28, { color: SOFT });
+      });
+      ratioBar(x, y + 170, [[s.w, WIN], [s.d, EVEN], [s.l, LOSE]]);
+      rows.forEach((v, i) => {
+        const ry = rowsY + i * 64;
+        put(x, v[0], 10, ry, 30, { color: SOFT, align: 'left', max: 400 });
+        put(x, v[1], 950, ry, 30, { weight: 700, align: 'right', max: 500 });
+        x.fillStyle = 'rgba(241,234,216,.14)'; x.fillRect(0, ry + 31, 960, 2);
+      });
+      if (!square) {
+        put(x, s.form.length + ' hasil terakhir (kiri ke kanan: lama ke baru)', 480, formY, 26, { color: SOFT });
+        const start = 480 - (s.form.length * 84 - 14) / 2;
+        s.form.forEach((k, i) => {
+          x.fillStyle = k === 'w' ? WIN : (k === 'l' ? LOSE : EVEN);
+          x.beginPath(); x.arc(start + i * 84 + 35, formY + 66, 35, 0, Math.PI * 2); x.fill();
+          put(x, k === 'w' ? 'M' : (k === 'l' ? 'K' : 'R'), start + i * 84 + 35, formY + 68, 32, { color: '#132019', weight: 700 });
+        });
+      }
+    }
+  };
+}
+const chosenPair = () => { const all = duoPairs(); return all.find(p => p.key === $('#pairSel').value) || all[0]; };
+function duoCard(size) {
+  const p = chosenPair(), list = p.recent.slice(-{ story: 5, feed: 4, square: 2 }[size]).reverse();
+  return {
+    h: 850 + list.length * 88,
+    draw(x) {
+      header(x, p.t);
+      put(x, 'Skor 2 pemain', 480, 150, 76, { font: HEAD, weight: 700 });
+      for (const i of [0, 1]) {
+        const px = i ? 725 : 235;
+        box(x, i ? 490 : 0, 230, 470, 370, CARD);
+        put(x, p.names[i], px, 298, 52, { weight: 700, max: 420 });
+        put(x, String(p.w[i]), px, 440, 190, { weight: 700, color: i ? WIN : GOLD, max: 420 });
+        put(x, 'menang', px, 558, 30, { color: SOFT });
+      }
+      put(x, p.d + ' remis · ' + p.n + ' permainan', 480, 652, 36, { color: SOFT });
+      ratioBar(x, 692, [[p.w[0], GOLD], [p.d, EVEN], [p.w[1], WIN]]);
+      put(x, 'Hasil terbaru', 480, 788, 34, { font: HEAD, weight: 700 });
+      list.forEach((r, i) => {
+        const y = 830 + i * 88;
+        box(x, 0, y, 960, 74, CARD, 14);
+        put(x, r.winner === null ? 'Remis' : r.names[r.winner] + ' menang', 28, y + 38, 32, { weight: 700, align: 'left', max: 400 });
+        put(x, SHORT[r.reason] + ' · ' + Math.ceil(r.plies / 2) + ' langkah · ' + dateText(r.t, true), 932, y + 38, 26, { color: SOFT, align: 'right', max: 480 });
+      });
+    }
+  };
+}
+async function paintShare(kind, size) {
+  const [W, H, top, bottom] = SIZES[size], cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const bg = x.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1c3a2d'); bg.addColorStop(1, '#0b1712');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(241,234,216,.028)';
+  for (let r = 0; r * 135 < H; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) x.fillRect(c * 135, r * 135, 135, 135);
+  const card = kind === 'bot' ? botCard(size) : (kind === 'duo' ? duoCard(size) : await matchCard(size));
+  const k = Math.min((W - 100) / 960, (bottom - top) / card.h, 1);
+  x.translate((W - 960 * k) / 2, top + (bottom - top - card.h * k) / 2);
+  x.scale(k, k);
+  card.draw(x);
+  return new Promise((resolve, reject) => cv.toBlob(b => b ? resolve(b) : reject(new Error('kanvas')), 'image/png'));
+}
+function makeCaption(kind) {
+  let t;
+  if (kind === 'bot') { const s = botStats(); t = 'Rekor catur saya melawan bot: ' + s.w + ' menang, ' + s.d + ' remis, ' + s.l + ' kalah (' + s.rate + '% kemenangan).'; }
+  else if (kind === 'duo') { const p = chosenPair(); t = 'Skor catur ' + p.names[0] + ' vs ' + p.names[1] + ': ' + p.w[0] + ' - ' + p.w[1] + ', remis ' + p.d + '.'; }
+  else {
+    const r = games[games.length - 1], n = Math.ceil(r.plies / 2);
+    if (r.mode === 'duo') t = r.names[0] + ' vs ' + r.names[1] + ': ' + (r.winner === null ? 'remis' : r.names[r.winner] + ' menang') + ' setelah ' + n + ' langkah.';
+    else if (r.winner === null) t = 'Remis melawan bot catur setelah ' + n + ' langkah.';
+    else if (r.winner === r.human) t = 'Berhasil mengalahkan bot catur dalam ' + n + ' langkah!';
+    else t = 'Kali ini bot catur yang menang setelah ' + n + ' langkah. Waktunya tanding ulang!';
+  }
+  return t + '\n#CaturLokal #Catur #Chess';
+}
+const shareForm = $('#shareForm'), canShareFiles = (() => {
+  try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'a.png', { type: 'image/png' })] }); } catch (e) { return false; }
+})();
+const HINT = canShareFiles ? 'Tekan "Bagikan" lalu pilih Instagram. Jika Instagram tidak muncul, unduh gambarnya dan unggah dari aplikasi Instagram.'
+  : 'Browser ini tidak bisa membagikan gambar langsung. Tekan "Unduh gambar", lalu unggah dari aplikasi Instagram.';
+let shareBlob = null, shareSeq = 0, shareName = 'catur.png';
+const note = t => { $('#shareNote').textContent = t; };
+async function updateShare() {
+  const kind = shareForm.elements.kind.value, size = shareForm.elements.size.value, seq = ++shareSeq, img = $('#shareImg');
+  $('#pairSel').hidden = kind !== 'duo' || $('#pairSel').options.length < 2;
+  $('#caption').value = makeCaption(kind);
+  shareBlob = null; $('#bSave').disabled = $('#bSend').disabled = true; note('Membuat gambar…');
+  try {
+    const blob = await paintShare(kind, size);
+    if (seq !== shareSeq) return;
+    shareBlob = blob; shareName = 'catur-' + { match: 'partai', bot: 'rekor-bot', duo: 'skor-duo' }[kind] + '-' + size + '.png';
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    $('#bSave').disabled = $('#bSend').disabled = false; note(HINT);
+  } catch (e) { console.error(e); if (seq === shareSeq) note('Gambar gagal dibuat di browser ini.'); }
+}
+function openShare(kind) {
+  if (!games.length) return;
+  const pairs = duoPairs(), has = { match: true, bot: botStats().n > 0, duo: pairs.length > 0 };
+  for (const el of shareForm.querySelectorAll('input[name="kind"]')) el.disabled = !has[el.value];
+  shareForm.querySelector('input[name="kind"][value="' + (has[kind] ? kind : 'match') + '"]').checked = true;
+  $('#pairSel').innerHTML = pairs.map(p => '<option value="' + esc(p.key) + '">' + esc(p.names[0] + ' vs ' + p.names[1]) + '</option>').join('');
+  $('#bSend').hidden = !canShareFiles;
+  $('#bSave').classList.toggle('primary', !canShareFiles);
+  $('#share').showModal();
+  updateShare();
+}
+shareForm.addEventListener('change', updateShare);
+shareForm.addEventListener('submit', e => e.preventDefault());
+$('#bShare').onclick = $('#bShareTop').onclick = () => openShare('match');
+$('#bShareClose').onclick = () => $('#share').close();
+$('#bSave').onclick = () => {
+  if (!shareBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(shareBlob); a.download = shareName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  note('Gambar diunduh. Buka Instagram, buat unggahan baru, lalu pilih gambar tersebut. Di ponsel, gambar pratinjau juga bisa ditekan lama untuk disimpan.');
+};
+$('#bSend').onclick = async () => {
+  if (!shareBlob) return;
+  try { await navigator.share({ files: [new File([shareBlob], shareName, { type: 'image/png' })] }); }
+  catch (e) { if (e.name !== 'AbortError') note('Gagal membagikan. Tekan "Unduh gambar", lalu unggah dari aplikasi Instagram.'); }
+};
+$('#bCopy').onclick = async () => {
+  const t = $('#caption');
+  try { await navigator.clipboard.writeText(t.value); note('Keterangan disalin.'); }
+  catch (e) {
+    t.select();
+    note(document.execCommand('copy') ? 'Keterangan disalin.' : 'Tidak bisa menyalin otomatis. Salin manual dari kotak keterangan.');
+  }
+};
+$('#bClearStats').onclick = () => { if (confirm('Hapus semua statistik permainan? Memori belajar bot tidak ikut terhapus.')) { games = []; saveStats(); } };
+
+/* ---------- Papan ---------- */
+let G = null, flipped = false, selected = null, drag = null;
+const boardEl = $('#board'), cells = [];
+const idle = new C.Position();
+for (let i = 0; i < 64; i++) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sq'; boardEl.appendChild(b); cells.push(b); }
+const cellOf = sq => cells.find(c => +c.dataset.sq === sq);
+const myTurn = () => G && !G.over && !G.flipping && (G.mode === 'duo' || G.pos.side === G.human) && !$('#promo').open;
+const targets = from => myTurn() ? G.pos.legal().filter(m => (m & 127) === from) : [];
+function render() {
+  const pos = G ? G.pos : idle, tg = selected === null ? [] : targets(selected);
+  const last = G && G.last !== null ? [G.last & 127, (G.last >> 7) & 127] : [];
+  const check = pos.inCheck() ? pos.kings[pos.side] : -1;
+  for (let i = 0; i < 64; i++) {
+    const row = i >> 3, col = i & 7, r = flipped ? row : 7 - row, f = flipped ? 7 - col : col, sq = r * 16 + f, p = pos.board[sq], el = cells[i];
+    el.dataset.sq = sq;
+    let cls = 'sq' + ((r + f) % 2 === 0 ? ' dk' : '');
+    if (last.includes(sq)) cls += ' last';
+    if (selected === sq) cls += ' sel';
+    if (check === sq) cls += ' chk';
+    if (tg.some(m => ((m >> 7) & 127) === sq)) cls += ' tg' + (p ? ' cap' : '');
+    el.className = cls;
+    el.innerHTML = (p ? pieceSVG(p) : '') + (col === 0 ? '<span class="co r">' + (r + 1) + '</span>' : '') + (row === 7 ? '<span class="co f">' + 'abcdefgh'[f] + '</span>' : '');
+    el.setAttribute('aria-label', C.sqName(sq) + (p ? ', ' + NAMES[p & 7] + (p > 8 ? ' hitam' : ' putih') : ', kosong'));
+  }
+}
+function animate(m) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = cellOf(m & 127), b = cellOf((m >> 7) & 127), s = b && b.querySelector('svg');
+  if (!a || !s || !s.animate) return;
+  const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+  s.animate([{ transform: 'translate(' + (x.left - y.left) + 'px,' + (x.top - y.top) + 'px)' }, { transform: 'none' }], { duration: 190, easing: 'ease-out' });
+}
+function tryMove(from, to, slide) {
+  const list = targets(from).filter(m => ((m >> 7) & 127) === to);
+  if (!list.length) return false;
+  if (list.length > 1) {
+    const g = G, box = $('#promoList');
+    box.innerHTML = '';
+    list.sort((a, b) => ((b >> 14) & 7) - ((a >> 14) & 7)).forEach(m => {
+      const t = (m >> 14) & 7, b = document.createElement('button');
+      b.type = 'button'; b.title = NAMES[t]; b.setAttribute('aria-label', NAMES[t]); b.innerHTML = pieceSVG(t | (g.pos.side << 3));
+      b.onclick = () => { $('#promo').close(); if (G === g && !g.over) humanMove(m, false); };
+      box.appendChild(b);
+    });
+    $('#promo').showModal();
+    return true;
+  }
+  humanMove(list[0], slide);
+  return true;
+}
+function humanMove(m, slide) {
+  tick();
+  if (!G || G.over) return;
+  selected = null;
+  applyMove(m, slide);
+  if (!G.over && G.mode === 'bot') botTurn();
+}
+function press(sq) {
+  if (selected !== null && selected !== sq && tryMove(selected, sq, true)) return false;
+  const p = G.pos.board[sq];
+  if (p && (p >> 3) === G.pos.side) { selected = sq; render(); return true; }
+  selected = null; render();
+  return false;
+}
+boardEl.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.sq');
+  if (!el || !myTurn() || e.button > 0 || drag) return;
+  e.preventDefault();
+  const sq = +el.dataset.sq, again = selected === sq;
+  if (press(sq)) { drag = { from: sq, x: e.clientX, y: e.clientY, ghost: null, again, id: e.pointerId }; boardEl.setPointerCapture(e.pointerId); }
+});
+boardEl.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    const el = cellOf(drag.from), s = el.querySelector('svg');
+    if (!s) return;
+    const g = s.cloneNode(true), size = el.getBoundingClientRect().width;
+    g.classList.add('ghost'); g.style.width = g.style.height = size + 'px';
+    document.body.appendChild(g); drag.ghost = g; el.classList.add('hide');
+  }
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (d.ghost) {
+    d.ghost.remove();
+    const el = document.elementFromPoint(e.clientX, e.clientY), sqEl = el && el.closest('.sq');
+    if (e.type === 'pointerup' && sqEl && +sqEl.dataset.sq !== d.from) tryMove(d.from, +sqEl.dataset.sq, false);
+  } else if (d.again) selected = null;
+  render();
+}
+boardEl.addEventListener('pointerup', endDrag);
+boardEl.addEventListener('pointercancel', endDrag);
+/* Papan bisa dimainkan lewat keyboard */
+boardEl.addEventListener('click', e => {
+  const el = e.target.closest('.sq');
+  if (el && e.detail === 0 && myTurn()) press(+el.dataset.sq);
+});
+
+/* ---------- Jalannya permainan ---------- */
+function fmtClock(ms) {
+  ms = Math.max(0, ms);
+  if (ms < 20000) { const t = Math.floor(ms / 100); return '0:' + String(Math.floor(t / 10)).padStart(2, '0') + '.' + (t % 10); }
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x;
+}
+function renderClocks() {
+  const bottom = flipped ? 1 : 0;
+  for (const [id, c] of [['top', 1 - bottom], ['bot', bottom]]) {
+    const el = $('#' + id + 'Clock'), t = G ? G.clock[c] : 600000;
+    el.textContent = fmtClock(t);
+    const on = G && !G.over && G.moves.length > 0 && G.pos.side === c;
+    el.className = 'clock' + (on ? ' on' : '') + (G && t < Math.min(20000, G.base * 0.15) ? ' low' : '');
+    $('#' + id + 'Name').textContent = (G ? G.names[c] : (c ? 'Bot' : 'Anda')) + ' (' + COLOR[c] + ')';
+  }
+}
+function renderTaken() {
+  const bottom = flipped ? 1 : 0, start = [0, 8, 2, 2, 2, 1], val = [0, 1, 3, 3, 5, 9];
+  const have = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]];
+  const pos = G ? G.pos : idle;
+  for (let s = 0; s < 120; s++) { if (s & 0x88) continue; const p = pos.board[s]; if (p) have[p >> 3][p & 7]++; }
+  const total = c => val.reduce((a, v, t) => a + v * have[c][t], 0);
+  for (const [id, c] of [['top', 1 - bottom], ['bot', bottom]]) {
+    let html = '';
+    for (let t = 5; t >= 1; t--) for (let i = have[1 - c][t]; i < start[t]; i++) html += pieceSVG(t | ((1 - c) << 3));
+    const diff = total(c) - total(1 - c);
+    $('#' + id + 'Taken').innerHTML = html + (diff > 0 ? '<em>+' + diff + '</em>' : '');
+  }
+}
+function renderMoves() {
+  const el = $('#movelist');
+  if (!G || !G.sans.length) { el.innerHTML = '<i>–</i>'; return; }
+  let h = '';
+  for (let i = 0; i < G.sans.length; i += 2) {
+    h += '<i>' + (i / 2 + 1) + '.</i>';
+    for (let j = i; j < i + 2; j++) h += '<span' + (j === G.sans.length - 1 ? ' class="cur"' : '') + '>' + (G.sans[j] || '') + '</span>';
+  }
+  el.innerHTML = h; el.scrollTop = el.scrollHeight;
+}
+function refresh() {
+  render(); renderClocks(); renderTaken(); renderMoves();
+  $('#bResign').disabled = $('#bDraw').disabled = !G || !!G.over;
+}
+const setStatus = t => { $('#status').textContent = t; };
+
+function applyMove(m, slide) {
+  const g = G, mover = g.pos.side, san = C.san(g.pos, m);
+  g.pos.make(m);
+  g.moves.push(C.toUci(m)); g.sans.push(san); g.keys.push(keyOf(g.pos)); g.last = m;
+  if (g.moves.length > 1) g.clock[mover] += g.inc;
+  g.stamp = performance.now();
+  refresh();
+  if (slide) animate(m);
+  const st = g.pos.status(), side = g.pos.side, check = g.pos.inCheck() ? 'Skak! ' : '';
+  if (st) { endGame(st === 'mate' ? mover : null, st); return; }
+  if (g.mode === 'duo') {
+    setStatus(check + 'Giliran ' + g.names[side] + ' (' + COLOR[side] + '). Langkah terakhir: ' + san + '.');
+    if (g.autoFlip) {
+      /* Jeda singkat agar langkah terlihat sebelum papan berputar */
+      g.flipping = true;
+      setTimeout(() => { if (G !== g) return; g.flipping = false; if (!g.over) { flipped = g.pos.side === 1; refresh(); } }, 650);
+    }
+  } else if (side === g.human) setStatus(check + 'Giliran Anda. Bot memainkan ' + san + '.');
+}
+function canMate(color) {
+  let minor = 0;
+  for (let s = 0; s < 120; s++) {
+    if (s & 0x88) continue;
+    const p = G.pos.board[s];
+    if (!p || (p >> 3) !== color) continue;
+    const t = p & 7;
+    if (t === 1 || t === 4 || t === 5) return true;
+    if (t === 2 || t === 3) minor++;
+  }
+  return minor >= 2;
+}
+function tick() {
+  const g = G;
+  if (!g || g.over) return;
+  const now = performance.now(), dt = now - g.stamp;
+  g.stamp = now;
+  if (!g.moves.length) return;
+  const side = g.pos.side;
+  g.used[side] += Math.min(dt, g.clock[side]);
+  g.clock[side] -= dt;
+  if (g.clock[side] <= 0) { g.clock[side] = 0; endGame(canMate(1 - side) ? 1 - side : null, 'time'); }
+  else renderClocks();
+}
+setInterval(tick, 100);
+const REASON = { mate: 'Skakmat.', stalemate: 'Pat (stalemate): tidak ada langkah sah, tetapi raja tidak diskak.', material: 'Sisa bidak tidak cukup untuk skakmat.',
+  fifty: 'Aturan 50 langkah: tidak ada pion bergerak atau bidak dimakan.', threefold: 'Posisi yang sama terulang tiga kali.', agree: 'Kedua pemain sepakat remis.' };
+function whyText(g, winner, reason) {
+  if (reason === 'time') return winner === null ? 'Waktu habis, tetapi lawan tidak punya cukup bidak untuk skakmat.' : 'Waktu ' + g.names[1 - winner] + ' habis.';
+  if (reason === 'resign') return g.names[1 - winner] + ' menyerah.';
+  return REASON[reason];
+}
+function endGame(winner, reason) {
+  const g = G;
+  if (!g || g.over) return;
+  g.over = { winner, reason };
+  g.flipping = false; selected = null;
+  if (drag) { if (drag.ghost) drag.ghost.remove(); drag = null; }
+  if ($('#promo').open) $('#promo').close();
+  Engine.reset();
+  refresh();
+  const duo = g.mode === 'duo';
+  const title = winner === null ? 'Remis' : (!duo && winner !== g.human ? 'Bot menang' : g.names[winner] + ' menang!');
+  const why = whyText(g, winner, reason);
+  const record = addRecord(g, winner, reason);
+  const l = learn(g, winner, reason);
+  const text = l ? 'Bot mencatat ' + l.positions + ' posisi, menandai ' + l.marked + ' langkah sebagai buruk, dan menyesuaikan ' + l.moved + ' bobot penilaian.'
+    : (duo && !g.learnDuo ? 'Bot tidak belajar dari permainan ini karena pilihannya dimatikan.' : 'Permainan terlalu singkat (kurang dari 6 giliran), jadi tidak dipelajari.');
+  $('#overTitle').textContent = title; $('#overWhy').textContent = why; $('#overLearn').textContent = text;
+  $('#bShareOver').disabled = !record;
+  setStatus(title + ' — ' + why);
+  if (!duo) $('#think').textContent = 'Permainan selesai.';
+  $('#over').showModal();
+}
+
+/* ---------- Giliran bot ---------- */
+function timeBudget(g) {
+  const T = g.clock[g.pos.side], ply = g.moves.length;
+  let soft = Math.min(6000, T / 28 + g.inc * 0.6), hard = Math.min(15000, soft * 2.5, T / 6), minDepth = 7;
+  if (ply < 8) soft *= 0.5;
+  if (T < 20000) minDepth = 5;
+  if (T < 8000) { soft = Math.max(60, T / 45); hard = Math.max(120, T / 14); minDepth = 3; }
+  return { soft, hard, minDepth };
+}
+function fmtScore(s) {
+  if (Math.abs(s) > C.MATE - 500) return (s > 0 ? 'bot mat dalam ' : 'bot kena mat dalam ') + Math.max(1, Math.ceil((C.MATE - Math.abs(s)) / 2));
+  return (s > 0 ? '+' : '') + (s / 100).toFixed(2);
+}
+function fmtLine(fen, line) {
+  const p = new C.Position(fen), out = [];
+  for (const u of line) {
+    const m = C.findUci(p, u);
+    if (!m) break;
+    const num = p.side === 0 ? p.full + '. ' : (out.length ? '' : p.full + '… ');
+    out.push(num + C.san(p, m)); p.make(m);
+  }
+  return out.join(' ');
+}
+function renderSims(fen, cands, chosen) {
+  $('#sims').innerHTML = cands.map((c, i) => {
+    const tags = [];
+    if (c.book) tags.push('buku pembukaan');
+    if (c.mem) tags.push('memori ' + (c.mem > 0 ? '+' : '') + (c.mem / 100).toFixed(2));
+    return '<li' + (c === chosen ? ' class="pick"' : '') + '><div class="sh"><span>Simulasi ' + (i + 1) + (c === chosen ? ' <b>dipilih</b>' : '') +
+      '</span><span class="score">' + fmtScore(c.score) + '</span></div><div class="ln">' + fmtLine(fen, c.line) + '</div>' +
+      (tags.length ? '<div class="tags">' + tags.join(' · ') + '</div>' : '') + '</li>';
+  }).join('');
+}
+function annotate(g, cands) {
+  const book = g.startFen === C.START ? bookMoves(g.moves) : new Set(), ply = g.moves.length;
+  for (const c of cands) {
+    const m = C.findUci(g.pos, c.uci);
+    g.pos.make(m); c.key = keyOf(g.pos); g.pos.unmake();
+    const decided = Math.abs(c.score) > C.MATE - 1000;
+    c.mem = decided ? 0 : learnBonus(c.key);
+    c.book = book.has(c.uci);
+    c.adj = c.score + c.mem + (c.book ? 45 : 0) + (ply < 8 ? Math.random() * 16 - 8 : 0);
+  }
+}
+function chooseLocal(cands) {
+  const top = cands[0];
+  if (top.score > C.MATE - 1000) return top;
+  let best = top;
+  for (const c of cands) if (c.score >= top.score - 130 && c.adj > best.adj) best = c;
+  return best;
+}
+async function botTurn() {
+  const g = G;
+  if (!g || g.mode !== 'bot' || g.over || g.pos.side === g.human) return;
+  const ply = g.moves.length, fen = g.pos.fen(), started = performance.now();
+  const stale = () => G !== g || g.over || g.moves.length !== ply;
+  const t = timeBudget(g);
+  setStatus('Bot sedang berpikir…');
+  $('#think').textContent = 'Menjalankan 5 simulasi…';
+  $('#sims').innerHTML = '';
+  const job = { startFen: g.startFen, moves: g.moves.slice(), weights: mem.weights.slice(), softMs: t.soft, hardMs: t.hard, minDepth: t.minDepth };
+  let local = null;
+  try {
+    local = await Engine.ask(job, p => { if (!stale()) $('#think').textContent = 'Menjalankan 5 simulasi… kedalaman ' + p.depth + ', ' + p.nodes.toLocaleString('id-ID') + ' posisi.'; });
+  } catch (e) { console.error(e); }
+  if (stale()) return;
+  const cands = local && local.candidates ? local.candidates : [];
+  let chosen = null;
+  if (cands.length) { annotate(g, cands); chosen = chooseLocal(cands); }
+  const wait = 500 - (performance.now() - started);
+  if (wait > 0) await sleep(wait);
+  if (stale()) return;
+  tick();
+  if (g.over) return;
+  const move = (chosen && C.findUci(g.pos, chosen.uci)) || g.pos.legal()[0];
+  if (chosen) { renderSims(fen, cands, chosen); g.botEvals.push({ key: chosen.key, score: chosen.score }); }
+  $('#think').textContent = local ? 'Kedalaman pencarian ' + local.depth + ' giliran, ' + local.nodes.toLocaleString('id-ID') + ' posisi dalam ' + (local.ms / 1000).toFixed(1) + ' detik. Skor dilihat dari sisi bot.' : 'Mesin bot bermasalah, bot memakai langkah cadangan.';
+  applyMove(move, true);
+}
+
+/* ---------- Pengaturan & tombol ---------- */
+function newGame(o) {
+  Engine.reset();
+  const first = o.color === 'r' ? (Math.random() < 0.5 ? 0 : 1) : (o.color === 'b' ? 1 : 0), base = o.minutes * 60000;
+  const duo = o.opp === 'duo';
+  let n1 = o.name1.trim() || (duo ? 'Pemain 1' : 'Anda');
+  let n2 = duo ? (o.name2.trim() || 'Pemain 2') : 'Bot';
+  if (!duo && n1.toLowerCase() === 'bot') n1 = 'Anda';
+  if (duo && n1.toLowerCase() === n2.toLowerCase()) n2 += ' (2)';
+  const names = [];
+  names[first] = n1; names[1 - first] = n2;
+  G = { mode: duo ? 'duo' : 'bot', startFen: C.START, pos: new C.Position(), moves: [], sans: [], keys: [], botEvals: [], human: first, names,
+    base, clock: [base, base], used: [0, 0], inc: o.inc * 1000, tc: o.minutes + '+' + o.inc, autoFlip: duo && o.autoFlip, learnDuo: o.learnDuo,
+    flipping: false, stamp: performance.now(), last: null, over: null };
+  flipped = G.autoFlip ? false : first === 1;
+  selected = null;
+  $('#sims').innerHTML = ''; $('#think').textContent = 'Simulasi muncul saat giliran bot.';
+  $('#thinkSec').hidden = duo; $('#bDraw').hidden = !duo;
+  refresh();
+  if (duo) setStatus('Permainan 2 pemain dimulai. ' + names[0] + ' (putih) melangkah lebih dulu.');
+  else setStatus(first === 0 ? 'Anda memegang putih. Silakan melangkah.' : 'Anda memegang hitam. Bot melangkah lebih dulu.');
+  if (!duo && first === 1) botTurn();
+}
+const form = $('#setupForm');
+function syncSetup() {
+  const duo = form.elements.opp.value === 'duo';
+  form.classList.toggle('bot', !duo);
+  $('#n1Label').textContent = duo ? 'Nama pemain 1' : 'Nama Anda';
+  $('#name1').placeholder = duo ? 'Pemain 1' : 'Anda';
+  $('#colorLegend').textContent = duo ? 'Bidak pemain 1' : 'Pilih bidak Anda';
+  $('#custom').style.display = form.elements.time.value === 'custom' ? 'flex' : 'none';
+}
+function openSetup() {
+  const s = readStore(SET_KEY) || {};
+  for (const k of ['opp', 'color', 'time', 'turn']) if (s[k]) { const el = form.querySelector('input[name="' + k + '"][value="' + s[k] + '"]'); if (el) el.checked = true; }
+  if (s.cMin) $('#cMin').value = s.cMin;
+  if (s.cInc !== undefined) $('#cInc').value = s.cInc;
+  if (typeof s.name1 === 'string') $('#name1').value = s.name1;
+  if (typeof s.name2 === 'string') $('#name2').value = s.name2;
+  if (s.learnDuo !== undefined) $('#learnDuo').checked = !!s.learnDuo;
+  syncSetup();
+  $('#setup').showModal();
+}
+form.addEventListener('change', syncSetup);
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const opp = form.elements.opp.value, color = form.elements.color.value, time = form.elements.time.value, turn = form.elements.turn.value;
+  const cMin = clamp(Math.round(+$('#cMin').value || 10), 1, 180), cInc = clamp(Math.round(+$('#cInc').value || 0), 0, 60);
+  const [minutes, inc] = time === 'custom' ? [cMin, cInc] : time.split('+').map(Number);
+  const name1 = $('#name1').value, name2 = $('#name2').value, learnDuo = $('#learnDuo').checked;
+  writeStore(SET_KEY, { opp, color, time, turn, cMin, cInc, name1, name2, learnDuo });
+  $('#setup').close();
+  newGame({ opp, color, minutes, inc, name1, name2, autoFlip: turn === '1', learnDuo });
+});
+$('#bClose').onclick = () => $('#setup').close();
+$('#bNew').onclick = () => {
+  if (G && !G.over && G.moves.length > 1 && !confirm('Jika memulai permainan baru, permainan yang sedang berjalan dibatalkan, tidak masuk statistik, dan tidak dipelajari bot. Lanjutkan?')) return;
+  openSetup();
+};
+$('#bAgain').onclick = () => { $('#over').close(); openSetup(); };
+$('#bSee').onclick = () => $('#over').close();
+$('#bShareOver').onclick = () => { $('#over').close(); openShare('match'); };
+$('#bResign').onclick = () => {
+  const g = G;
+  if (!g || g.over) return;
+  const side = g.mode === 'duo' ? g.pos.side : g.human;
+  if (confirm(g.mode === 'duo' ? g.names[side] + ' (' + COLOR[side] + ') yakin ingin menyerah?' : 'Yakin ingin menyerah?') && G === g) endGame(1 - side, 'resign');
+};
+$('#bDraw').onclick = () => { const g = G; if (g && !g.over && g.mode === 'duo' && confirm('Kedua pemain sepakat remis?') && G === g) endGame(null, 'agree'); };
+$('#bFlip').onclick = () => { flipped = !flipped; refresh(); };
+$('#showSims').onchange = e => { $('#sims').style.display = e.target.checked ? '' : 'none'; };
+$('#promo').addEventListener('close', () => { selected = null; render(); });
+$('#bExport').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(mem)], { type: 'application/json' }));
+  a.download = 'memori-bot-catur.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('#bImport').onclick = () => $('#file').click();
+$('#file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(t => {
+    const m = validMem(JSON.parse(t));
+    if (!m) throw new Error('format');
+    if (!confirm('Memori sekarang akan diganti dengan isi berkas (' + m.games + ' permainan). Lanjutkan?')) return;
+    mem = m; writeStore(MEM_KEY, mem); renderMemory();
+  }).catch(() => alert('Berkas tidak bisa dibaca sebagai memori bot catur.'));
+  e.target.value = '';
+};
+$('#bReset').onclick = () => { if (confirm('Hapus semua hal yang sudah dipelajari bot?')) { mem = freshMem(); writeStore(MEM_KEY, mem); renderMemory(); } };
+
+renderStats();
+renderMemory();
+refresh();
+openSetup();
+</script>
+</body>
+</html>
